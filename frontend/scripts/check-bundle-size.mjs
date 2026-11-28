@@ -15,7 +15,9 @@ async function* files(directory) {
 function limitFor(name) {
   if (name.includes('ISBNScanner')) return 700_000
   if (name.endsWith('.css')) return 120_000
-  if (name.startsWith('react-')) return 300_000
+  // React 19.3 çekirdeği 19.1'e göre ~9 KB büyüdü; sınır ölçülen boyutun
+  // biraz üstünde tutuluyor ki beklenmedik büyümeler yine yakalansın.
+  if (name.startsWith('react-')) return 320_000
   return 180_000
 }
 
