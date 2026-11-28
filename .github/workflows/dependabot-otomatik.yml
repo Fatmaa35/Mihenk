@@ -22,8 +22,12 @@ jobs:
         id: ustveri
         uses: dependabot/fetch-metadata@21025c705c08248db411dc16f3619e6b5f9ea21a # v2.5.0
 
+      # Taban imajlar dışarıda: oradaki sürüm numarası dil sürümüdür ve
+      # "ara sürüm" görünen bir atlama yapıyı tamamen kırabilir.
       - name: Yama ve ara sürümleri sıraya al
-        if: steps.ustveri.outputs.update-type != 'version-update:semver-major'
+        if: >-
+          steps.ustveri.outputs.update-type != 'version-update:semver-major'
+          && steps.ustveri.outputs.package-ecosystem != 'docker'
         run: gh pr merge --auto --squash "$PR_URL"
         env:
           PR_URL: ${{ github.event.pull_request.html_url }}
