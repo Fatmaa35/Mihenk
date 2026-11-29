@@ -27,3 +27,6 @@ tmp/
 
 # Yerel düzenleyici eklenti ayarları depoda tutulmaz.
 .claude/
+
+# Ekran görüntüsü çekerken kullanılan demo kapakları; ürünün parçası değil.
+backend/app/static/demo-kapak/
