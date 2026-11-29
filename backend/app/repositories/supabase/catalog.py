@@ -74,6 +74,7 @@ class SupabaseCatalogMixin:
                     "quality_flags": book["quality_flags"],
                     "is_recommendable": book["is_recommendable"],
                     "source_name": book["source_name"],
+                    "cover_url": book.get("cover_url"),
                 })
             self._request(
                 "POST",

@@ -16,13 +16,15 @@ class SQLiteCatalogMixin:
             for book in books:
                 book = enrich_book_record({**book, "source_name": "local_curated", "language": "tr"})
                 connection.execute(
-                    """INSERT INTO books(id,title,author,genre,themes_json,traits_json,description,source_name,
+                    """INSERT INTO books(id,title,author,genre,themes_json,traits_json,description,source_name,cover_url,
                            canonical_work_key,publication_type,language,original_language,page_count,atmosphere_json,narrative_style_json,narrative_pace,
                            quality_score,quality_flags_json,is_recommendable,metadata_updated_at)
-                       VALUES(:id,:title,:author,:genre,:themes_json,:traits_json,:description,'local_curated',
+                       VALUES(:id,:title,:author,:genre,:themes_json,:traits_json,:description,'local_curated',:cover_url,
                            :canonical_work_key,:publication_type,:language,:original_language,:page_count,:atmosphere_json,:narrative_style_json,:narrative_pace,
                            :quality_score,:quality_flags_json,:is_recommendable,:metadata_updated_at)
                        ON CONFLICT(id) DO UPDATE SET title=excluded.title, author=excluded.author,
+                       -- Tohumda kapak yoksa daha önce bulunmuş kapağı silmeyiz.
+                       cover_url=COALESCE(NULLIF(excluded.cover_url,''), books.cover_url),
                        genre=excluded.genre, themes_json=excluded.themes_json,
                        traits_json=excluded.traits_json, description=excluded.description,
                        source_name='local_curated',canonical_work_key=excluded.canonical_work_key,
@@ -30,7 +32,8 @@ class SQLiteCatalogMixin:
                        atmosphere_json=excluded.atmosphere_json,narrative_style_json=excluded.narrative_style_json,narrative_pace=excluded.narrative_pace,
                        quality_score=excluded.quality_score,quality_flags_json=excluded.quality_flags_json,
                        is_recommendable=excluded.is_recommendable,metadata_updated_at=excluded.metadata_updated_at""",
-                    {**book, "themes_json": json.dumps(book["themes"], ensure_ascii=False),
+                    {**book, "cover_url": book.get("cover_url"),
+                     "themes_json": json.dumps(book["themes"], ensure_ascii=False),
                      "traits_json": json.dumps(book["character_traits"], ensure_ascii=False),
                      "atmosphere_json": json.dumps(book["atmosphere"], ensure_ascii=False),
                      "narrative_style_json": json.dumps(book["narrative_style"], ensure_ascii=False),
