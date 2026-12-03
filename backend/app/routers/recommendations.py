@@ -1,5 +1,6 @@
 """Feature-scoped HTTP routes extracted from the application composition root."""
 from fastapi import APIRouter
+from app.services.ai import quote_lookup
 from app.runtime import *  # noqa: F403 - explicit shared runtime boundary
 
 router = APIRouter()
@@ -97,6 +98,14 @@ async def chat_with_book_assistant(
         chat_session = repository.create_chat_session(user_id, access_token=session["access_token"])
     stored = repository.chat_messages(user_id, chat_session["id"], 12, session["access_token"])
     history = [{"role": item["role"], "content": item["content"]} for item in stored[-8:]] or [item.model_dump() for item in payload.history]
+    # Asistanın konuşma boyunca gösterdiği kitaplar: "bunu rafa ekle" dendiğinde
+    # hedef bunların arasından bulunur, en son gösterilen başta olacak şekilde.
+    recent_books = [kitap for mesaj in reversed(stored[-6:]) for kitap in (mesaj.get("books") or [])]
+    # Sözün kaynağı sorulursa önce kullanıcının kendi alıntılarına bakılır.
+    quotes = (
+        repository.list_book_quotes(user_id, access_token=session["access_token"])
+        if quote_lookup.kaynak_soruluyor(payload.message) else []
+    )
     repository.save_chat_message(user_id, chat_session["id"], "user", payload.message, access_token=session["access_token"])
     result = await services.chatbot.reply(
         payload.message, profile, dashboard, access_token=session["access_token"],
@@ -104,6 +113,8 @@ async def chat_with_book_assistant(
         active_view_context=(
             payload.active_view_context.model_dump() if payload.active_view_context else None
         ),
+        recent_books=recent_books,
+        quotes=quotes,
     )
     repository.save_chat_message(user_id, chat_session["id"], "assistant", result.answer,
                                  [book.model_dump() for book in result.books], session["access_token"])
@@ -181,8 +192,11 @@ def execute_chat_action(payload: ChatActionExecute, request: Request, response: 
     if not book:
         raise HTTPException(status_code=404, detail="Bu işlem yapılamıyor: kitap katalogda bulunamadı.")
     profile = repository.user_profile(user_id, token)
-    entry = next((item for shelf in ("read_books", "reading_books", "to_read_books")
-                  for item in profile[shelf] if item["id"] == action.book_id), None)
+    # Bıraktığı kitap da taranır: yoksa eylem kitabı sessizce başka rafa taşır.
+    # Favoriler en sona kalır; oradaki kayıt gerçek rafı söylemez.
+    entry = next((item for shelf in ("read_books", "reading_books", "to_read_books",
+                                     "abandoned_books", "favorite_books")
+                  for item in profile.get(shelf) or [] if item["id"] == action.book_id), None)
     action_payload = action.model_dump()
     try:
         if action.action_type == "set_price_alert":
