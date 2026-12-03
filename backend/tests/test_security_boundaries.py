@@ -26,6 +26,15 @@ def secured_client(*, enabled=False, origin="https://mihenk.test"):
     @app.api_route("/", methods=["GET", "HEAD", "POST"])
     def landing():
         return {"ok": True}
+    @app.api_route("/service-worker.js", methods=["GET", "HEAD", "POST"])
+    def service_worker():
+        return {"ok": True}
+    @app.api_route("/favicon.ico", methods=["GET", "HEAD"])
+    def favicon():
+        return {"ok": True}
+    @app.api_route("/static/manifest.webmanifest", methods=["GET", "HEAD"])
+    def manifest():
+        return {"ok": True}
     return TestClient(app, base_url=origin)
 
 
@@ -69,6 +78,41 @@ def test_email_redirect_allows_only_public_document_navigation():
     assert client.get("/", headers={**headers, "Origin": "https://evil.test"}).status_code == 403
     assert client.get("/", headers={**headers, "Sec-Fetch-Dest": "iframe"}).status_code == 403
     assert client.get("/", headers={**headers, "Sec-Fetch-Mode": "cors"}).status_code == 403
+
+
+def test_installed_app_launch_is_allowed():
+    """Ana ekrana kurulu uygulama açıldığında gezinme Android'in niyetinden gelir.
+
+    Tarayıcı bunu çapraz köken sayar ve bazı sürümlerde `android-app://…`,
+    bazılarında `null` köken yollar. Reddedilirse uygulama hiç açılmıyor,
+    kullanıcı "Geçersiz istek" ekranıyla karşılaşıyordu.
+    """
+    client = secured_client()
+    headers = {"Sec-Fetch-Site": "cross-site", "Sec-Fetch-Mode": "navigate",
+               "Sec-Fetch-Dest": "document"}
+    for origin in ["android-app://com.mihenk.app", "null"]:
+        assert client.get("/", headers={**headers, "Origin": origin}).status_code == 200
+    # Aynı köken bir sayfa açmanın dışında hiçbir şeye yaramaz.
+    assert client.post("/", headers={**headers, "Origin": "android-app://com.mihenk.app"}).status_code == 403
+    assert client.get("/auth/login", headers={**headers, "Origin": "null"}).status_code == 403
+    assert client.get("/", headers={**headers, "Origin": "null",
+                                    "Sec-Fetch-Dest": "iframe"}).status_code == 403
+    # Web sayfaları bu kapıdan geçemez.
+    assert client.get("/", headers={**headers, "Origin": "https://evil.test"}).status_code == 403
+
+
+def test_public_app_files_are_reachable_cross_site():
+    """Kurulu uygulamanın gövdesi: servis çalışanı ve durağan dosyalar.
+
+    Tarayıcı bunları uygulama açılırken çapraz köken olarak isteyebiliyor.
+    Reddedilirse çevrimdışı desteği ve kurulum bozuluyor.
+    """
+    client = secured_client()
+    capraz = {"Sec-Fetch-Site": "cross-site"}
+    for yol in ["/service-worker.js", "/static/manifest.webmanifest", "/favicon.ico"]:
+        assert client.get(yol, headers=capraz).status_code == 200, yol
+    # Muafiyet yalnızca okumalar için; yazma yine kapalı.
+    assert client.post("/service-worker.js", headers=capraz).status_code == 403
 
 
 def test_cookie_and_forwarded_header_rotation_cannot_evade_ip_limit():

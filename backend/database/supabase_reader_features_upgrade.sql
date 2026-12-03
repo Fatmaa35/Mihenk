@@ -146,8 +146,12 @@ grant select, update on public.notifications to authenticated;
 grant all privileges on public.user_custom_books, public.reading_goals, public.reading_activity, public.price_alerts, public.notifications to service_role;
 
 create or replace function public.update_reading_progress(
-    p_book_id text, p_shelf text, p_is_favorite boolean default false,
-    p_current_page integer default 0, p_total_pages integer default null
+    p_book_id text,
+    p_shelf text,
+    p_is_favorite boolean default false,
+    p_current_page integer default 0,
+    p_total_pages integer default null,
+    p_abandonment_reason text default null
 )
 returns setof public.user_books
 language plpgsql security invoker set search_path = ''
@@ -158,38 +162,47 @@ declare
     v_pages_read integer := 0;
 begin
     if v_user_id is null then raise exception 'Authentication required'; end if;
-    if p_shelf not in ('to_read', 'reading', 'read') then raise exception 'Invalid shelf'; end if;
+    if p_shelf not in ('to_read', 'reading', 'read', 'abandoned') then
+        raise exception 'Invalid shelf';
+    end if;
     if p_current_page < 0 or (p_total_pages is not null and p_total_pages <= 0)
        or (p_total_pages is not null and p_current_page > p_total_pages) then
         raise exception 'Invalid page values';
     end if;
 
     select coalesce(ub.current_page, 0) into v_previous_page
-    from public.user_books ub where ub.user_id=v_user_id and ub.book_id=p_book_id;
+    from public.user_books ub where ub.user_id = v_user_id and ub.book_id = p_book_id;
     v_previous_page := coalesce(v_previous_page, 0);
 
     insert into public.user_books (
-        user_id,book_id,shelf,is_favorite,current_page,total_pages,started_at,finished_at
+        user_id, book_id, shelf, is_favorite, current_page, total_pages,
+        started_at, finished_at, abandonment_reason
     ) values (
-        v_user_id,p_book_id,p_shelf,p_is_favorite,p_current_page,p_total_pages,
-        case when p_shelf in ('reading','read') then now() end,
-        case when p_shelf='read' then now() end
+        v_user_id, p_book_id, p_shelf, p_is_favorite, p_current_page, p_total_pages,
+        case when p_shelf in ('reading', 'read') then now() end,
+        case when p_shelf = 'read' then now() end,
+        -- Gerekçe yalnızca bırakılan kitapta anlamlı; başka rafa geçince silinir.
+        case when p_shelf = 'abandoned' then p_abandonment_reason end
     )
-    on conflict (user_id,book_id) do update set
-        shelf=excluded.shelf,is_favorite=excluded.is_favorite,
-        current_page=excluded.current_page,total_pages=excluded.total_pages,
-        started_at=coalesce(public.user_books.started_at,
-            case when excluded.shelf in ('reading','read') then now() end),
-        finished_at=case when excluded.shelf='read'
-            then coalesce(public.user_books.finished_at,now()) else null end;
+    on conflict (user_id, book_id) do update set
+        shelf = excluded.shelf,
+        is_favorite = excluded.is_favorite,
+        current_page = excluded.current_page,
+        total_pages = excluded.total_pages,
+        started_at = coalesce(public.user_books.started_at,
+            case when excluded.shelf in ('reading', 'read') then now() end),
+        finished_at = case when excluded.shelf = 'read'
+            then coalesce(public.user_books.finished_at, now()) else null end,
+        abandonment_reason = excluded.abandonment_reason;
 
-    v_pages_read := greatest(p_current_page-v_previous_page,0);
+    v_pages_read := greatest(p_current_page - v_previous_page, 0);
     if v_pages_read > 0 then
-        insert into public.reading_activity(user_id,book_id,pages_read)
-        values(v_user_id,p_book_id,v_pages_read);
+        insert into public.reading_activity(user_id, book_id, pages_read)
+        values(v_user_id, p_book_id, v_pages_read);
     end if;
+
     return query select * from public.user_books ub
-        where ub.user_id=v_user_id and ub.book_id=p_book_id;
+        where ub.user_id = v_user_id and ub.book_id = p_book_id;
 end;
 $$;
 
@@ -223,7 +236,7 @@ begin
 end;
 $$;
 
-revoke execute on function public.update_reading_progress(text,text,boolean,integer,integer) from public,anon;
-grant execute on function public.update_reading_progress(text,text,boolean,integer,integer) to authenticated;
+revoke execute on function public.update_reading_progress(text,text,boolean,integer,integer,text) from public,anon;
+grant execute on function public.update_reading_progress(text,text,boolean,integer,integer,text) to authenticated;
 revoke execute on function public.evaluate_price_alerts() from public,anon,authenticated;
 grant execute on function public.evaluate_price_alerts() to service_role;

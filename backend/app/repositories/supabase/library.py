@@ -153,6 +153,9 @@ class SupabaseLibraryMixin:
                 "p_is_favorite": is_favorite,
                 "p_current_page": current_page,
                 "p_total_pages": total_pages,
+                # Gerekçe yalnızca bırakılan kitapta anlamlı; yordam da başka
+                # rafa geçildiğinde alanı temizliyor.
+                "p_abandonment_reason": abandonment_reason if shelf == "abandoned" else None,
             },
         )
         rows = response.json()
