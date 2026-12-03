@@ -5,7 +5,7 @@ from app.database import Repository
 from app.services.catalog.catalog_quality import (
     book_matches_intent, deduplicate_library_entries, normalize_isbn, parse_query_intent,
 )
-from app.services.ai.chatbot import BookChatbot
+from app.services.ai.assistant_actions import pending_action
 
 
 def test_isbn10_is_validated_and_converted_to_isbn13() -> None:
@@ -48,7 +48,7 @@ def test_hard_filters_exclude_wrong_type_length_and_negative_theme() -> None:
 
 def test_chat_action_is_structured_and_requires_confirmation() -> None:
     context = {"books": [{"id": "b2", "title": "İkinci Kitap", "author": "Yazar", "genre": "Roman", "position": 2}]}
-    action = BookChatbot._pending_action("bu kitabı 250 tl'ye düşünce haber ver", context)
+    action = pending_action("bu kitabı 250 tl'ye düşünce haber ver", context)
     assert action["action_type"] == "set_price_alert"
     assert action["arguments"]["target_price_minor"] == 25000
     assert "Onaylıyor musun" in action["confirmation"]

@@ -1,6 +1,8 @@
 import re
 
 from app.schemas import ChatResponse
+from app.services.ai import quote_lookup
+from app.services.ai.assistant_actions import pending_action
 from app.services.ai.gemini import GeminiExplainer, GeminiUnavailable
 
 
@@ -31,6 +33,8 @@ class BookChatbot:
         self, message: str, profile: dict, dashboard: dict,
         access_token: str | None = None, history: list[dict] | None = None,
         active_view_context: dict | None = None,
+        recent_books: list[dict] | None = None,
+        quotes: list[dict] | None = None,
     ) -> ChatResponse:
         normalized = message.strip().casefold()
         if self._contains(normalized, "merhaba", "selam", "yardım", "neler yapabilirsin"):
@@ -46,7 +50,21 @@ class BookChatbot:
         if self._contains(normalized, *self.OUT_OF_SCOPE_SIGNALS):
             return self._out_of_scope()
 
-        action = self._pending_action(normalized, active_view_context)
+        # Sözün kaynağı, kullanıcının kendi kayıtlarından kesin olarak
+        # bulunabiliyorsa modele hiç sorulmaz: orada kitap ve sayfa zaten yazılı.
+        if quote_lookup.kaynak_soruluyor(message):
+            eslesme = quote_lookup.alintiyi_bul(message, quotes)
+            if eslesme:
+                return ChatResponse(
+                    intent="quote_source",
+                    answer=quote_lookup.cevap_metni(eslesme),
+                    suggestions=["Bu kitaptan başka alıntılarım var mı?",
+                                 "Bu kitabı anlat", "Benzer bir kitap öner"],
+                )
+
+        # Eylem, hem ekrandaki kitaplara hem asistanın konuşmada gösterdiklerine
+        # uygulanabilir; yoksa asistan kendi önerdiği kitabı rafa ekleyemez.
+        action = pending_action(message, active_view_context, recent_books)
         if action:
             return ChatResponse(
                 intent="action", answer=action["confirmation"], pending_action=action,
@@ -160,41 +178,6 @@ class BookChatbot:
     @staticmethod
     def _contains(text: str, *signals: str) -> bool:
         return any(signal in text for signal in signals)
-
-    @staticmethod
-    def _pending_action(text: str, context: dict | None) -> dict | None:
-        books = (context or {}).get("books") or []
-        if not books:
-            return None
-        ordinals = {"birinci": 1, "ilk": 1, "ikinci": 2, "üçüncü": 3, "dördüncü": 4}
-        position = next((value for label, value in ordinals.items() if label in text), 1 if len(books) == 1 or "bu kitap" in text else None)
-        if position is None or position > len(books):
-            return None
-        book = books[position - 1]
-        if not book.get("id"):
-            return None
-        action_type, arguments, verb = None, {}, ""
-        price = re.search(r"(\d{1,6})(?:[.,](\d{1,2}))?\s*(?:tl|₺)", text)
-        page = re.search(r"(\d{1,6})[.]?\s*sayfa", text)
-        if price and any(signal in text for signal in ("düş", "haber ver", "alarm")):
-            action_type, verb = "set_price_alert", "fiyat alarmı kurulsun"
-            arguments = {"target_price_minor": int(price.group(1)) * 100 + int((price.group(2) or "0").ljust(2, "0"))}
-        elif page and any(signal in text for signal in ("sayfadayım", "sayfaya geldim", "ilerleme")):
-            action_type, verb = "update_progress", "okuma ilerlemesi güncellensin"
-            arguments = {"current_page": int(page.group(1))}
-        elif any(signal in text for signal in ("bitirdim", "tamamladım", "okudum olarak")):
-            action_type, verb = "finish_book", "okundu olarak işaretlensin"
-        elif any(signal in text for signal in ("favorile", "favoriye ekle", "favorilerime ekle")):
-            action_type, verb = "favorite", "favorilere eklensin"
-        elif any(signal in text for signal in ("okuyacaklarıma ekle", "okuma listeme ekle", "rafa ekle")):
-            action_type, verb = "add_to_library", "okuyacaklarına eklensin"
-        if not action_type:
-            return None
-        return {
-            "action_type": action_type, "book_id": book["id"], "book_title": book["title"],
-            "arguments": arguments, "confirmation": f"{book['title']} {verb}. Onaylıyor musun?",
-            "_book": book,
-        }
 
     @staticmethod
     def _book_list_answer(label: str, books: list[dict]) -> str:

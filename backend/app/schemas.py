@@ -127,7 +127,8 @@ class ChatAction(BaseModel):
 
 
 class ChatResponse(BaseModel):
-    intent: Literal["help", "library", "stats", "recommendation", "action", "general", "out_of_scope"]
+    intent: Literal["help", "library", "stats", "recommendation", "action", "general",
+                    "quote_source", "out_of_scope"]
     answer: str
     books: list[ChatBook] = Field(default_factory=list)
     suggestions: list[str] = Field(default_factory=list)
