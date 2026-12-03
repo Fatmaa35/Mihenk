@@ -13,7 +13,7 @@ from fastapi import Request
 from starlette.middleware.base import BaseHTTPMiddleware
 from starlette.responses import JSONResponse
 
-from app.services.common.spa_pages import SPA_PATHS
+from app.services.common.spa_pages import SPA_PATHS, PUBLIC_FILES
 from starlette.concurrency import run_in_threadpool
 
 
@@ -171,14 +171,37 @@ class SecurityMiddleware(BaseHTTPMiddleware):
         # is normal for navigation/health checks, but not for browser mutations.
         unsafe = request.method not in {"GET", "HEAD", "OPTIONS"}
         # Dışarıdan tıklanan bağlantılar (oda daveti, e-posta, paylaşılan kitap)
-        # tarayıcıya çapraz köken bilgisi taşır. React uygulamasının sayfalarının
-        # bu şekilde açılabilmesi gerekir; API okumaları, yazmalar ve iframe
-        # yüklemeleri yine kapalıdır.
+        # tarayıcıya çapraz köken bilgisi taşır. Ana ekrana kurulan uygulama
+        # açıldığında da gezinme Android'in kendi niyetinden geldiği için
+        # tarayıcı onu çapraz köken sayar ve bazı sürümler `android-app://`
+        # biçiminde bir Origin başlığı yollar. React uygulamasının sayfalarının
+        # her iki durumda da açılabilmesi gerekir.
+        #
+        # Bu muafiyet yalnızca belge gezinmesine açık: yanıt uygulamanın durağan
+        # kabuğu, içinde kullanıcı verisi yok ve çapraz kökenli bir sayfa onu
+        # okuyamaz. API okumaları, bütün yazmalar ve iframe yüklemeleri kapalı
+        # kalır.
+        # Ana ekrana kurulu uygulama açıldığında gezinme Android'in kendi
+        # niyetinden gelir; tarayıcı bunu çapraz köken sayar ve bazı sürümlerde
+        # `android-app://…`, bazılarında `null` biçiminde bir köken yollar.
+        # Bir web sayfası bu kökenleri taklit edemez: Origin başlığını tarayıcı
+        # yazar ve web sayfalarının kökeni her zaman http(s) olur.
+        uygulama_acilisi = bool(origin) and (
+            origin == "null" or not origin.lower().startswith(("http://", "https://"))
+        )
         public_navigation = (
             request.method in {"GET", "HEAD"} and request.url.path in SPA_PATHS
-            and not origin
+            and (not origin or uygulama_acilisi)
             and request.headers.get("sec-fetch-mode") == "navigate"
             and request.headers.get("sec-fetch-dest") == "document"
+        )
+        # Kurulu uygulamanın gövdesi: durağan dosyalar ve servis çalışanı.
+        # Tarayıcı bunları uygulama açılırken çapraz köken olarak isteyebiliyor;
+        # reddedilirse uygulama açılmıyor ya da çevrimdışı desteği bozuluyor.
+        # Hiçbiri kullanıcıya ait veri taşımaz, hepsi zaten herkese açıktır.
+        public_asset = (
+            request.method in {"GET", "HEAD"}
+            and (request.url.path.startswith("/static/") or request.url.path in PUBLIC_FILES)
         )
         # The native mobile app sends no Origin. It authenticates with a Bearer
         # header instead of cookies, so a cookieless request carrying the custom
@@ -190,11 +213,11 @@ class SecurityMiddleware(BaseHTTPMiddleware):
             and request.headers.get("x-mihenk-client", "").casefold() == "mobile"
             and not request.cookies
         )
-        if (origin and not origin_allowed) or (
+        if (origin and not origin_allowed and not public_navigation and not public_asset) or (
             self.strict_origin and unsafe and not origin and not native_client
             and request.url.path != "/internal/pipelines/prices"
         ) or (self.strict_origin and request.headers.get("sec-fetch-site") == "cross-site"
-              and not origin_allowed and not public_navigation):
+              and not origin_allowed and not public_navigation and not public_asset):
             return JSONResponse({"detail": "Geçersiz istek kaynağı."}, status_code=403)
         if self.enabled and not (request.url.path.startswith("/static/") or request.url.path in {"/health", "/ready"}):
             # Never trust an unverified cookie (or raw X-Forwarded-For) as the

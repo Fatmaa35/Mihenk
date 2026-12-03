@@ -12,3 +12,14 @@ SPA_ROUTES = (
 
 #: Tarayıcıda doğrudan açılabilen adresler; kök sayfa da dâhil.
 SPA_PATHS = frozenset({"/", *(f"/{route}" for route in SPA_ROUTES)})
+
+#: Kurulu uygulamanın gövdesini oluşturan, kök dizinden sunulan genel dosyalar.
+#: Kullanıcı verisi taşımazlar; tarayıcı bunları uygulama açılırken çapraz
+#: köken olarak isteyebildiği için köken denetiminden muaftırlar.
+PUBLIC_FILES = frozenset({
+    "/service-worker.js",
+    "/manifest.webmanifest",
+    "/favicon.ico",
+    "/robots.txt",
+    "/privacy",
+})
