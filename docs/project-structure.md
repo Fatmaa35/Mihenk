@@ -1,118 +1,77 @@
 # Klasör rehberi
 
-Depo kökünde yalnızca beş klasör ve altı temel dosya bulunur.
+Depo kökünde beş klasör ve birkaç temel dosya bulunur. Bu rehber katkı
+verirken nereye yazılacağını anlatır; iç yapının ayrıntıları ve çalışma
+zamanı yapılandırması bilerek dışarıda bırakılmıştır.
 
 ```text
 Mihenk/
-├── backend/
-│   ├── app/
-│   │   ├── main.py                # FastAPI giriş noktası
-│   │   ├── routers/               # HTTP uç noktaları
-│   │   ├── repositories/
-│   │   │   ├── contracts.py       # Veri katmanı sözleşmesi (12 alan, Protocol)
-│   │   │   ├── supabase/          # Production uygulaması, alan başına bir modül
-│   │   │   └── sqlite/            # Yerel/test uygulaması, aynı alanlar
-│   │   ├── services/
-│   │   │   ├── ai/                # Model sağlayıcıları ve sohbet
-│   │   │   ├── catalog/           # Kitap kaynakları ve doğrulama
-│   │   │   ├── recommendations/   # Arama ve öneriler
-│   │   │   ├── pricing/           # Fiyat ve mağazalar
-│   │   │   ├── reading/           # Okuma ve bildirimler
-│   │   │   └── common/            # Güvenlik, HTTP, izleme
-│   │   └── static/                # Sunulan dosyalar ve generated/
-│   ├── database/                  # SQL şemaları ve yükseltmeler
-│   ├── supabase/                  # CLI ayarları, migration ve RLS testleri
-│   ├── data/                      # Başlangıç ve değerlendirme verileri
-│   ├── scripts/                   # Bakım ve veri işleme komutları
-│   ├── tests/                     # Backend testleri
-│   ├── requirements.txt
-│   ├── requirements.lock.txt
-│   ├── pytest.ini
-│   ├── .python-version
-│   ├── .env.example
-│   └── .env.production.example
-├── frontend/
-│   ├── src/
-│   │   ├── spa/                   # Yeni React uygulaması (router, sayfalar, tema)
-│   │   │   ├── index.html, main.tsx, App.tsx, routes.ts
-│   │   │   ├── layout/            # Uygulama kabuğu, oturum kapısı, hata sınırı
-│   │   │   ├── pages/             # Bugün, Keşfet, Kitaplığım, Topluluk, Odak, Profil,
-│   │   │   │                      # Bildirimler, Ayarlar, Yönetim, Giriş
-│   │   │   └── theme/             # tokens.css (açık/koyu), ThemeProvider
-│   │   ├── features/              # Özellik bileşenleri: catalog, library, growth, reading…
-│   │   ├── shared/
-│   │   │   ├── api/               # fetch istemcisi, tipler, TanStack Query kancaları
-│   │   │   └── ui/                # Tasarım sistemi bileşenleri (Button, Tile, Dialog…)
-│   │   └── styles/                # Kulüp ve okuma modülü CSS'i (token'lara bağlı)
-│   ├── public/                    # Derlemeye kopyalanan dosyalar (theme-init.js)
-│   ├── tests-e2e/
-│   ├── scripts/                   # Derleme boyutu kontrolü
-│   └── …                          # Node, TypeScript ve Vite ayarları
-├── infra/
-│   ├── docker-compose.yml
-│   ├── compose.production.yml
-│   ├── Caddyfile
-│   └── n8n/
-├── docs/
-│   ├── assets/                    # README görselleri
-│   └── …                          # Teknik rehberler
+├── backend/          # Python API, servisler, veritabanı ve testler
+│   ├── app/          # Uygulama kodu
+│   ├── database/     # SQL şemaları ve yükseltmeler
+│   ├── data/         # Başlangıç ve değerlendirme verileri
+│   ├── scripts/      # Bakım ve veri işleme komutları
+│   └── tests/        # Backend testleri
+├── frontend/         # React / TypeScript arayüzü
+│   ├── src/          # Sayfalar, özellik bileşenleri, ortak modüller
+│   ├── public/       # Derlemeye kopyalanan dosyalar
+│   └── tests-e2e/    # Tarayıcı testleri
+├── infra/            # Yerel geliştirme için Compose dosyaları
+├── docs/             # Rehberler ve görseller
 ├── .github/workflows/
-├── .dockerignore
-├── .gitattributes
-├── .gitignore
 ├── Dockerfile
-├── render.yaml
 └── README.md
 ```
 
 ## Çalıştırma konumları
 
-Python komutlarını `backend/`, npm komutlarını `frontend/` klasöründen çalıştırın.
-Python paket adı `app` olarak kalır: `uvicorn app.main:app` ve
-`python -m scripts.production_readiness --repository-only` aynı komutlardır.
-Supabase CLI komutları da `backend/` klasöründen çalıştırılır; bu klasör CLI'ın
-aradığı `supabase/config.toml` dosyasını içerir.
+Python komutlarını `backend/`, npm komutlarını `frontend/` klasöründen
+çalıştırın. Python paket adı `app` olarak kalır: `uvicorn app.main:app`
+depo kökünden değil, `backend/` içinden çalışır.
 
-Docker imajı depo kökünden derlenir. Konteyner içinde çalışma dizini ve
-`app`, `scripts`, `data`, `database` yolları korunur; çalışan worker komutları
-değişmez. Render'ın Dockerfile yolu yine `./Dockerfile` olarak kalır.
+Docker imajı depo kökünden derlenir ve konteyner içinde aynı klasör düzeni
+korunur, yani komutlar yerelde ve imajda aynıdır.
 
-`infra/` içindeki Compose dosyaları ortam dosyalarını `../backend/.env` ve
-`../backend/.env.production` konumlarında bulur. Gerçek ortam dosyaları Git'e eklenmez.
+Ortam dosyaları Git'e eklenmez. Hangi değişkenlerin gerektiğini
+`backend/.env.example` gösterir; değerler yalnızca çalıştıran ortamda durur.
 
 ## Yeni dosya ekleme
 
-Backend iş mantığını ilgili `backend/app/services/` alt klasörüne, HTTP uç
-noktalarını `backend/app/routers/` altına koyun. Importlar örneğin
-`from app.services.catalog.google_books import GoogleBooksClient` biçimindedir.
+Backend iş mantığı `backend/app/services/` altındaki ilgili alt klasöre,
+HTTP uç noktaları `backend/app/routers/` altına yazılır. Importlar paket
+adıyla başlar: `from app.services.<alan>.<modül> import <sınıf>`.
 
 ### Veri katmanı
 
-Repository metotları 12 alana ayrılmıştır: auth, catalog, library, reading,
-notifications, pricing, recommendations, assistant, community, clubs, admin,
-telemetry. Yeni bir veri metodu eklerken:
+Veri erişimi bir sözleşmeye bağlıdır ve alanlara bölünmüştür. Aynı kod
+yerelde SQLite, canlıda yönetilen Postgres ile çalışır. Yeni bir veri metodu
+eklerken üç adım vardır:
 
-1. İmzayı `backend/app/repositories/contracts.py` içinde ilgili `…Store` sınıfına ekleyin.
-2. `repositories/supabase/<alan>.py` ve `repositories/sqlite/<alan>.py` içinde uygulayın.
-3. `tests/test_repository_contract.py` iki uygulamanın ayrışmasını otomatik yakalar.
+1. İmzayı `backend/app/repositories/contracts.py` içinde ilgili sınıfa ekleyin.
+2. Her iki uygulamada da yazın — biri geride kalırsa özellik yalnızca o
+   depoda sessizce kaybolur.
+3. `tests/test_repository_contract.py` iki uygulamanın ayrışmasını otomatik
+   yakalar; yeni alanın kendi testini de ekleyin.
 
-Katalogdan türeyen arama/öneri nesneleri (`services.catalog`, `services.recommender`,
-`services.chatbot`) `app.runtime.CatalogServices` içinde tutulur. Router'larda bu
-nesneleri modül düzeyinde kopyalamayın; her istekte `services.` üzerinden okuyun.
+Katalogdan türeyen arama, öneri ve asistan nesneleri uygulama açılışında
+kurulur. Router'larda bunları modül düzeyinde kopyalamayın; her istekte
+paylaşılan nesne üzerinden okuyun, yoksa yeniden yüklenen katalog
+görülmez.
 
 ### Arayüz
 
-Yeni ekranlar `frontend/src/spa/pages/` altına yazılır ve `spa/routes.ts` ile
-backend'deki `SPA_ROUTES` listesine eklenir. Renk, boşluk ve köşe değerleri yalnızca
-`spa/theme/tokens.css` içindedir; bileşenler `var(--…)` kullanır, böylece açık ve
-koyu tema kendiliğinden çalışır. Sunucu verisi `shared/api/queries.ts` içindeki
-TanStack Query kancalarıyla okunur; sorgu anahtarları `queryKeys` nesnesindedir.
+Yeni ekranlar `frontend/src/spa/pages/` altına yazılır ve hem frontend'deki
+hem backend'deki rota listesine eklenir; ikisi ayrışırsa sayfa doğrudan
+açıldığında 404 verir.
 
-Eski `/classic?view=…` bağlantıları yeni ekranlara yönlendirilir (`CLASSIC_VIEW_ROUTES`).
+Renk, boşluk ve köşe değerleri yalnızca tema token dosyasındadır; bileşenler
+`var(--…)` kullanır, böylece açık ve koyu tema kendiliğinden çalışır.
+Sunucu verisi TanStack Query kancalarıyla okunur ve sorgu anahtarları tek bir
+nesnede toplanır.
 
-Frontend bileşenlerini ilgili özellik klasörüne yerleştirin. Ortak modüller
-`shared/`, frontend birim testleri ilgili kaynak dosyanın yanında bulunur.
+Özellik bileşenlerini ilgili özellik klasörüne, ortak modülleri `shared/`
+altına koyun. Frontend birim testleri ilgili kaynak dosyanın yanındadır.
 `backend/app/static/generated/` derleme çıktısıdır; elle düzenlenmez.
 
-Yeni rehberler ve görseller `docs/`, dağıtım yardımcıları `infra/` altına eklenir.
-Köke yeni özellik dosyaları koymayın.
+Yeni rehberler ve görseller `docs/` altına eklenir. Köke yeni özellik
+dosyaları koymayın.
