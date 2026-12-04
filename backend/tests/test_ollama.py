@@ -3,6 +3,7 @@ import json
 
 import httpx
 
+from app.services.ai.gemini import GeminiUnavailable
 from app.services.ai.ollama import OllamaExplainer
 
 
@@ -233,7 +234,8 @@ def test_general_book_answer_sends_strict_scope_prompt(monkeypatch) -> None:
         active_view_context={"view": "discover", "books": []},
     ))
     system = captured["messages"][0]["content"]
-    assert "Yalnızca kitaplar" in system
+    assert "ansiklopedi gibi davran" in system
+    assert "kendi başına yanıtlama" in system
     assert "uydurma" in system
     assert "Spoiler uyarısı" in system
     assert "pasaj" in system
@@ -326,3 +328,41 @@ def test_cloud_failure_records_status_without_secrets(monkeypatch, caplog):
     assert "ollama_request_failed" in caplog.text
     for private in ("secret-test-key", "private-provider-response", "private-user-question"):
         assert private not in caplog.text + json.dumps(events)
+
+
+def test_chain_falls_back_to_second_provider_when_first_is_unreachable(monkeypatch):
+    """Birincil sağlayıcı düşerse edebiyat sorusu ikinciyle yanıtlanır."""
+    from app.config import Settings
+    from app.services.ai.explainer_chain import ExplainerChain
+    from app.services.ai.llm_factory import create_explainer
+
+    settings = Settings(ai_provider="gemini", llm_enabled=True,
+                        gemini_api_key="test-gemini-key", gemini_model="gemini-2.5-flash",
+                        ollama_base_url="https://ollama.com", ollama_model="gemma4:31b",
+                        ollama_api_key="test-cloud-key")
+    explainer = create_explainer(settings)
+    assert isinstance(explainer, ExplainerChain)
+    assert explainer.provider == "gemini+ollama"
+
+    async def dusen(*args, **kwargs):
+        raise GeminiUnavailable("Gemini edebiyat danışmanına ulaşılamadı.")
+
+    monkeypatch.setattr(explainer.explainers[0], "answer_book_question", dusen)
+    monkeypatch.setattr(httpx, "post", lambda url, **kwargs: httpx.Response(
+        200, request=httpx.Request("POST", url),
+        json={"message": {"content": "Modernizm, biçimi öne alan akımdır."}},
+    ))
+    assert asyncio.run(
+        explainer.answer_book_question("Modernizm nedir?")
+    ).startswith("Modernizm")
+
+
+def test_single_provider_is_used_directly_when_no_backup_is_configured():
+    from app.config import Settings
+    from app.services.ai.llm_factory import create_explainer
+
+    settings = Settings(ai_provider="ollama", llm_enabled=True,
+                        ollama_base_url="http://127.0.0.1:11434", ollama_model="gemma4:cloud",
+                        gemini_api_key="")
+    explainer = create_explainer(settings)
+    assert explainer.provider == "ollama"

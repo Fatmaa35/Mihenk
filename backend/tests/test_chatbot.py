@@ -1,6 +1,7 @@
 import asyncio
 
 from app.services.ai.chatbot import BookChatbot
+from app.services.ai.gemini import GeminiUnavailable
 
 
 class FakeExplainer:
@@ -58,3 +59,54 @@ def test_active_view_context_and_history_reach_literary_assistant() -> None:
     ))
     assert explainer.context["history"] == history
     assert explainer.context["active_view_context"] == context
+
+
+class DusenExplainer:
+    """Sağlayıcıya ulaşılamayan hâli taklit eder."""
+
+    enabled = True
+
+    async def answer_book_question(self, question: str, **kwargs) -> str:
+        raise GeminiUnavailable("ulaşılamadı")
+
+
+class KataloglaOnerenRecommender:
+    books = []
+
+    def recommend(self, message, profile, limit, access_token=None):
+        return "ozet", [{"book": {
+            "id": "tutunamayanlar", "title": "Tutunamayanlar", "author": "Oğuz Atay",
+            "genre": "roman", "cover_url": None,
+        }}]
+
+
+def test_literary_questions_are_not_captured_by_library_keywords() -> None:
+    """'favori', 'hedef', 'okuyorum' geçen edebiyat soruları modele gitmeli."""
+    for soru in (
+        "Tolstoy'un favori yazarı kimdi?",
+        "Hedef romanı kimin, hangi akıma bağlanır?",
+        "Suç ve Ceza okuyorum, Raskolnikov'un cezası neyi simgeliyor?",
+        "Kafka'nın Dava romanındaki mahkeme neyi anlatıyor?",
+    ):
+        explainer = FakeExplainer()
+        chatbot = BookChatbot(KataloglaOnerenRecommender(), explainer, "unused")
+        response = asyncio.run(chatbot.reply(soru, PROFILE, DASHBOARD))
+        assert response.intent == "general", soru
+        assert explainer.questions == [soru]
+
+
+def test_own_library_questions_still_use_stored_data() -> None:
+    explainer = FakeExplainer()
+    chatbot = BookChatbot(KataloglaOnerenRecommender(), explainer, "unused")
+    kitaplik = asyncio.run(chatbot.reply("Şu an ne okuyorum?", PROFILE, DASHBOARD))
+    hedef = asyncio.run(chatbot.reply("Hedefim nasıl gidiyor?", PROFILE, DASHBOARD))
+    assert (kitaplik.intent, hedef.intent) == ("library", "stats")
+    assert explainer.questions == []
+
+
+def test_unreachable_provider_answers_from_catalog_instead_of_dead_end() -> None:
+    chatbot = BookChatbot(KataloglaOnerenRecommender(), DusenExplainer(), "unused")
+    response = asyncio.run(chatbot.reply("Oğuz Atay'ın üslubu nasıldır?", PROFILE, DASHBOARD))
+    assert response.intent == "general"
+    assert "Tutunamayanlar" in response.answer
+    assert [book.title for book in response.books] == ["Tutunamayanlar"]
