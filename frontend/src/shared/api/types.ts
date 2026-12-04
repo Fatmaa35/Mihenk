@@ -162,6 +162,7 @@ export type Badge = {
   progress_percent: number
   earned: boolean
   earned_at: string | null
+  celebrated: boolean
   showcased: boolean
 }
 

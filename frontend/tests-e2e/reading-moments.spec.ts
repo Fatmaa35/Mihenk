@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test'
-import { signUp } from './helpers'
+import { dismissCelebration, signUp } from './helpers'
 
 test('year in review shows story cards and exports the current card as a PNG', async ({ page }) => {
   await signUp(page, 'Özet Okur')
@@ -7,6 +7,7 @@ test('year in review shows story cards and exports the current card as a PNG', a
   await page.request.put('/me/library', { data: { book_id: 'suc-ve-ceza', shelf: 'reading', current_page: 140, total_pages: 600 } })
 
   await page.goto('/profil')
+  await dismissCelebration(page)
   await page.getByRole('link', { name: /okuma yılın/ }).click()
   await expect(page).toHaveURL(/\/ozet\?yil=\d{4}$/)
   await expect(page.getByText(/okuma\s*yılın/).first()).toBeVisible()
@@ -23,6 +24,7 @@ test('a saved quote becomes a downloadable card', async ({ page }) => {
   await page.request.put('/me/library', { data: { book_id: 'martin-eden', shelf: 'reading' } })
 
   await page.goto('/kitapligim')
+  await dismissCelebration(page)
   await page.getByRole('link', { name: 'Alıntılarım' }).click()
   await page.getByLabel('Kitap', { exact: true }).selectOption('martin-eden')
   await page.getByLabel('Alıntı', { exact: true }).fill('İnsan kendi başına bir dünyadır.')
@@ -37,9 +39,9 @@ test('a saved quote becomes a downloadable card', async ({ page }) => {
 
 test('a newly earned badge is celebrated once', async ({ page }) => {
   await signUp(page, 'Rozet Okur')
-  await page.goto('/bugun')
-  await expect(page.getByRole('heading', { level: 1 })).toBeVisible()
-
+  // Rozet, uygulama hiç açılmadan kazanılıyor. Kutlanma bilgisi tarayıcıda
+  // tutulduğu sürece bu senaryo kayboluyordu: ilk açılışta mevcut rozetler
+  // "görülmüş" sayılıyor, kutlama hiç gösterilmiyordu.
   const comment = await page.request.post('/me/book-comments', { data: { book_id: 'frankenstein', content: 'Yalnızlık üzerine unutulmaz bir roman.', contains_spoiler: false } })
   expect(comment.status()).toBe(201)
   await page.goto('/profil')

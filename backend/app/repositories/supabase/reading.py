@@ -446,7 +446,7 @@ class SupabaseReadingMixin:
         qualified = earned_badge_codes(stats)
         existing_rows = self._request(
             "GET", "/rest/v1/user_badges", admin=True,
-            params={"select": "badge_code,earned_at", "user_id": f"eq.{user_id}", "order": "earned_at.asc"},
+            params={"select": "badge_code,earned_at,celebrated_at", "user_id": f"eq.{user_id}", "order": "earned_at.asc"},
         ).json()
         existing = {row["badge_code"] for row in existing_rows}
         revoked = existing - qualified
@@ -466,7 +466,7 @@ class SupabaseReadingMixin:
             )
         earned_rows = self._request(
             "GET", "/rest/v1/user_badges", admin=True,
-            params={"select": "badge_code,earned_at", "user_id": f"eq.{user_id}", "order": "earned_at.asc"},
+            params={"select": "badge_code,earned_at,celebrated_at", "user_id": f"eq.{user_id}", "order": "earned_at.asc"},
         ).json()
         showcase_rows = self._request(
             "GET", "/rest/v1/user_badge_showcase", admin=True,
@@ -489,6 +489,20 @@ class SupabaseReadingMixin:
             )
         return build_gamification_summary(stats, earned_rows, showcase)
 
+
+    def mark_badges_celebrated(self, user_id: str, badge_codes: list[str],
+                               access_token: str | None = None) -> None:
+        """Kutlaması gösterilen rozetleri işaretler; zaten işaretliyse dokunmaz."""
+        kodlar = [kod for kod in dict.fromkeys(badge_codes) if kod]
+        if not kodlar:
+            return
+        self._request(
+            "PATCH", "/rest/v1/user_badges", admin=True,
+            params={"user_id": f"eq.{user_id}", "celebrated_at": "is.null",
+                    "badge_code": f"in.({','.join(sorted(kodlar))})"},
+            json_body={"celebrated_at": datetime.now(timezone.utc).isoformat()},
+            extra_headers={"Prefer": "return=minimal"},
+        )
 
     def update_badge_showcase(self, user_id: str, badge_codes: list[str], access_token: str | None = None) -> dict:
         codes = list(dict.fromkeys(badge_codes))

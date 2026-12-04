@@ -13,6 +13,7 @@ create table if not exists public.user_badges (
   user_id uuid not null references auth.users(id) on delete cascade,
   badge_code text not null references public.badge_definitions(code) on delete cascade,
   earned_at timestamptz not null default now(),
+  celebrated_at timestamptz,
   primary key (user_id, badge_code)
 );
 create index if not exists user_badges_earned_idx on public.user_badges(user_id, earned_at desc);
