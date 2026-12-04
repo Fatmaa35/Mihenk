@@ -1,4 +1,6 @@
 import asyncio
+import json
+import logging
 from time import perf_counter
 from typing import Callable
 
@@ -63,6 +65,29 @@ class GeminiExplainer:
             # Telemetri arızası çalışan bir model yanıtını kullanıcı için bozmamalı.
             return
 
+    def _record_failure(self, operation: str, started: float, error: Exception,
+                        **ayrinti) -> None:
+        """Hatanın sebebini kaydeder; anahtar değeri asla metne girmez.
+
+        Gemini yolunda yalnızca "başarısız" bilgisi tutuluyordu. Üretimde
+        asistan susunca sebebi görünmüyordu: kota mı, model adı mı, arama
+        aracının reddi mi, hiçbiri ayırt edilemiyordu.
+        """
+        mesaj = str(error)[:300]
+        if self.api_key:
+            mesaj = mesaj.replace(self.api_key, "***")
+        failure = {
+            "type": type(error).__name__,
+            "status": getattr(error, "code", None) or getattr(error, "status_code", None),
+            "message": mesaj,
+            "model": self.model,
+            "web_search": self.web_search,
+            "api_key_configured": bool(self.api_key),
+            **ayrinti,
+        }
+        logging.getLogger(__name__).warning("gemini_request_failed %s", json.dumps(failure, ensure_ascii=False))
+        self._record_usage(operation, started, False, failure=failure)
+
     @staticmethod
     def _gemini_tokens(response) -> tuple[int, int]:
         usage = getattr(response, "usage_metadata", None)
@@ -108,7 +133,7 @@ class GeminiExplainer:
             self._record_usage("recommendation", started, True, *self._gemini_tokens(response))
             return result
         except Exception as error:
-            self._record_usage("recommendation", started, False)
+            self._record_failure("recommendation", started, error)
             raise GeminiUnavailable("Gemini açıklama katmanına ulaşılamadı.") from error
 
     async def answer_book_question(
@@ -128,41 +153,46 @@ class GeminiExplainer:
         from google import genai
         from google.genai import types
 
-        started = perf_counter()
-        try:
-            client = genai.Client(api_key=self.api_key)
-            transcript = "\n".join(
-                f"{item['role']}: {item['content']}"
-                for item in history[-ASSISTANT_PROFILE.max_history_messages:]
-            )
-            contents = (
-                build_assistant_context(profile, active_view_context)
-                + (f"\nSON KONUŞMA:\n{transcript}" if transcript else "")
-                + f"\nKULLANICI SORUSU:\n{question}"
-            )
-            response = client.models.generate_content(
-                model=self.model,
-                contents=contents,
-                config=types.GenerateContentConfig(
-                    system_instruction=ASSISTANT_SYSTEM_PROMPT,
-                    temperature=ASSISTANT_PROFILE.temperature,
-                    # Arama yalnızca açıkken verilir. Kapalıysa model web'e hiç
-                    # bakmaz ve kaynak listesi boş döner; yanıtta da web'e
-                    # bakmadığını söylemesi istemde yazılı.
-                    tools=(
-                        [types.Tool(google_search=types.GoogleSearch())]
-                        if self.web_search else None
+        client = genai.Client(api_key=self.api_key)
+        transcript = "\n".join(
+            f"{item['role']}: {item['content']}"
+            for item in history[-ASSISTANT_PROFILE.max_history_messages:]
+        )
+        contents = (
+            build_assistant_context(profile, active_view_context)
+            + (f"\nSON KONUŞMA:\n{transcript}" if transcript else "")
+            + f"\nKULLANICI SORUSU:\n{question}"
+        )
+        # Arama aracı ayrı bir yetkilendirmeye tabi: anahtar ya da model onu
+        # desteklemiyorsa çağrının tamamı reddedilir. Böyle bir durumda asistanı
+        # susturmak yerine arama olmadan bir kez daha denenir; kaynak listesi
+        # boş kalır, yanıt gelir.
+        denemeler = [True, False] if self.web_search else [False]
+        son_hata: Exception | None = None
+        for arama_acik in denemeler:
+            started = perf_counter()
+            try:
+                response = client.models.generate_content(
+                    model=self.model,
+                    contents=contents,
+                    config=types.GenerateContentConfig(
+                        system_instruction=ASSISTANT_SYSTEM_PROMPT,
+                        temperature=ASSISTANT_PROFILE.temperature,
+                        tools=(
+                            [types.Tool(google_search=types.GoogleSearch())]
+                            if arama_acik else None
+                        ),
                     ),
-                ),
-            )
-            answer = (response.text or "").strip()
-            if not answer or len(answer) > 8_000:
-                raise ValueError("Geçersiz Gemini yanıtı")
-            self._record_usage("chat", started, True, *self._gemini_tokens(response))
-            return AssistantAnswer(answer, kaynaklari_cikar(response))
-        except Exception as error:
-            self._record_usage("chat", started, False)
-            raise GeminiUnavailable("Gemini edebiyat danışmanına ulaşılamadı.") from error
+                )
+                answer = (response.text or "").strip()
+                if not answer or len(answer) > 8_000:
+                    raise ValueError("Geçersiz Gemini yanıtı")
+                self._record_usage("chat", started, True, *self._gemini_tokens(response))
+                return AssistantAnswer(answer, kaynaklari_cikar(response))
+            except Exception as error:
+                son_hata = error
+                self._record_failure("chat", started, error, search_attempt=arama_acik)
+        raise GeminiUnavailable("Gemini edebiyat danışmanına ulaşılamadı.") from son_hata
 
     @staticmethod
     def _fallback(summary: str, candidates: list[dict]) -> CharacterRecommendationResponse:
