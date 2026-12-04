@@ -1,4 +1,8 @@
 fastapi>=0.165.0,<1
+# FastAPI'nin telemetri katmanı opentelemetry-api'yi doğrudan çağırıyor ve 1.46
+# get_logger'ın konumsal argümanlarını kapattı: her istek TypeError veriyor.
+# Sürüm kilitli dosyada sabitlendi; yükseltmeden önce telemetri yolu denenmeli.
+opentelemetry-api<1.46
 pydantic>=2.14.4,<3
 uvicorn[standard]>=0.54.0,<1
 scikit-learn>=1.9.1,<2
