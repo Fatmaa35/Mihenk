@@ -19,6 +19,44 @@ class GeminiUnavailable(RuntimeError):
     """Gemini çağrısı yapılamadığında temel öneri akışının kullanacağı hata."""
 
 
+class GeminiBosYanit(RuntimeError):
+    """Çağrı başarılı oldu ama model metin üretmedi; iç deneme döngüsü kullanır."""
+
+
+class GeminiYanitUretilemedi(GeminiUnavailable):
+    """Sağlayıcıya ulaşıldı, model yanıt üretmeyi reddetti.
+
+    `GeminiUnavailable`'ın alt sınıfı olması bilinçli: yedek sağlayıcıya geçiş
+    ve katalog yanıtı gibi mevcut kurtarma yolları çalışmaya devam etsin. Fark,
+    kullanıcıya söylenen şeyde: burada sağlayıcıya ulaşılmıştır, bu yüzden
+    "ulaşamıyorum" demek yanlış olur.
+    """
+
+    def __init__(self, sebep: str = "") -> None:
+        super().__init__(sebep or "Model yanıt üretmedi.")
+        self.sebep = sebep
+
+
+#: Telif nedeniyle reddedilen istek çoğu kez metin tekrar edilmeden yanıtlanır.
+TEKRARSIZ_YONERGE = (
+    "\n\nÖNEMLİ: Yukarıdaki metni, şiiri ya da alıntıyı birebir tekrar etme."
+    " Yalnızca kaynağını, yazarını ve yorumunu kendi cümlelerinle anlat;"
+    " gerekirse en fazla birkaç kelimelik kısa bir parça kullanabilirsin."
+)
+
+
+def _bitis_sebebi(response) -> str:
+    """Boş yanıtın sebebini Gemini'nin bitiş koduna bakarak adlandırır."""
+    engel = getattr(getattr(response, "prompt_feedback", None), "block_reason", None)
+    if engel:
+        return str(getattr(engel, "name", engel))
+    for candidate in getattr(response, "candidates", None) or []:
+        sebep = getattr(candidate, "finish_reason", None)
+        if sebep:
+            return str(getattr(sebep, "name", sebep))
+    return "BOS_YANIT"
+
+
 class GeminiExplainer:
     """LLM yalnızca önceden seçilmiş adayların açıklamasını üretir."""
 
@@ -163,18 +201,29 @@ class GeminiExplainer:
             + (f"\nSON KONUŞMA:\n{transcript}" if transcript else "")
             + f"\nKULLANICI SORUSU:\n{question}"
         )
-        # Arama aracı ayrı bir yetkilendirmeye tabi: anahtar ya da model onu
-        # desteklemiyorsa çağrının tamamı reddedilir. Böyle bir durumda asistanı
-        # susturmak yerine arama olmadan bir kez daha denenir; kaynak listesi
-        # boş kalır, yanıt gelir.
-        denemeler = [True, False] if self.web_search else [False]
+        # Üç ayrı başarısızlık biçimi var ve ikisi "ulaşılamadı" değil:
+        #   1. Çağrı reddedilir (arama izni yok, model yok, kota) -> hata fırlar.
+        #   2. Çağrı başarılı ama metin boş gelir. Şiir ya da uzun alıntı
+        #      yapıştırıldığında model metni tekrar etmeyi reddeder
+        #      (finish_reason RECITATION) ve elimize boş yanıt kalır.
+        #   3. Yanıt uzunluk sınırına takılır (MAX_TOKENS).
+        # Eskiden üçü de "edebiyat danışmanına ulaşılamadı" oluyordu; oysa
+        # 2 ve 3'te sağlayıcıya ulaşılmıştı, söylenecek doğru şey başkaydı.
+        denemeler: list[tuple[bool, str]] = []
+        if self.web_search:
+            denemeler.append((True, ""))
+        denemeler.append((False, ""))
+        # Metni tekrar etmemesi söylenirse aynı soru çoğu kez yanıtlanabiliyor.
+        denemeler.append((False, TEKRARSIZ_YONERGE))
+
         son_hata: Exception | None = None
-        for arama_acik in denemeler:
+        son_sebep = ""
+        for arama_acik, ek_yonerge in denemeler:
             started = perf_counter()
             try:
                 response = client.models.generate_content(
                     model=self.model,
-                    contents=contents,
+                    contents=contents + ek_yonerge,
                     config=types.GenerateContentConfig(
                         system_instruction=ASSISTANT_SYSTEM_PROMPT,
                         temperature=ASSISTANT_PROFILE.temperature,
@@ -185,13 +234,18 @@ class GeminiExplainer:
                     ),
                 )
                 answer = (response.text or "").strip()
-                if not answer or len(answer) > 8_000:
-                    raise ValueError("Geçersiz Gemini yanıtı")
+                if not answer:
+                    son_sebep = _bitis_sebebi(response)
+                    raise GeminiBosYanit(son_sebep)
                 self._record_usage("chat", started, True, *self._gemini_tokens(response))
-                return AssistantAnswer(answer, kaynaklari_cikar(response))
+                return AssistantAnswer(answer[:8_000], kaynaklari_cikar(response))
             except Exception as error:
                 son_hata = error
-                self._record_failure("chat", started, error, search_attempt=arama_acik)
+                self._record_failure("chat", started, error, search_attempt=arama_acik,
+                                     finish_reason=son_sebep or None,
+                                     retry_without_quote=bool(ek_yonerge))
+        if isinstance(son_hata, GeminiBosYanit):
+            raise GeminiYanitUretilemedi(son_sebep) from son_hata
         raise GeminiUnavailable("Gemini edebiyat danışmanına ulaşılamadı.") from son_hata
 
     @staticmethod

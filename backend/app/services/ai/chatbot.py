@@ -3,7 +3,9 @@ import re
 from app.schemas import ChatResponse
 from app.services.ai import quote_lookup
 from app.services.ai.assistant_actions import pending_action
-from app.services.ai.gemini import GeminiExplainer, GeminiUnavailable
+from app.services.ai.gemini import (
+    GeminiExplainer, GeminiUnavailable, GeminiYanitUretilemedi,
+)
 
 
 class BookChatbot:
@@ -176,11 +178,47 @@ class BookChatbot:
                     sources=getattr(answer, "sources", []) or [],
                     suggestions=self.GENERAL_SUGGESTIONS,
                 )
+            except GeminiYanitUretilemedi as error:
+                # Sağlayıcıya ulaşıldı ama model yanıt üretmedi. Şiir ya da
+                # uzun alıntı yapıştırıldığında olan budur. "Ulaşamıyorum"
+                # demek burada yanlış: sorun bağlantı değil, metnin kendisi.
+                return self._uretilemedi_yaniti(error, message, profile, access_token)
             except GeminiUnavailable:
                 pass
         # Model susarsa soru boş dönmez: katalogda konuya en yakın kayıtlar
         # gösterilir. Eski davranış yalnızca "ulaşamıyorum" diyordu.
         return self._catalog_answer(message, profile, access_token)
+
+    def _uretilemedi_yaniti(
+        self, error: GeminiYanitUretilemedi, message: str, profile: dict,
+        access_token: str | None,
+    ) -> ChatResponse:
+        metinler = {
+            "RECITATION": (
+                "Bu metni birebir aktaramıyorum; telif korumalı bir eserin parçası "
+                "olabilir. Ama kendi cümlelerimle yardımcı olabilirim: sözün hangi "
+                "esere ait olduğunu, yazarını, hangi bağlamda geçtiğini ve ne "
+                "anlattığını sorarsan onları yanıtlarım."
+            ),
+            "SAFETY": (
+                "Bu metni yanıtlayamadım; güvenlik süzgecine takıldı. Soruyu daha "
+                "kısa tutarak ya da metnin tamamını yapıştırmadan sorarsan "
+                "deneyebilirim."
+            ),
+            "MAX_TOKENS": (
+                "Yanıt uzunluk sınırına takıldı. Soruyu daraltırsan ya da metni "
+                "bölerek sorarsan tamamını yanıtlayabilirim."
+            ),
+        }
+        varsayilan = (
+            "Bu soruya yanıt üretemedim. Metnin tamamını yapıştırmak yerine birkaç "
+            "satırını verip ne öğrenmek istediğini yazarsan yeniden deneyebilirim."
+        )
+        yanit = self._catalog_answer(message, profile, access_token)
+        return ChatResponse(
+            intent="general", answer=metinler.get(error.sebep, varsayilan),
+            books=yanit.books, suggestions=self.GENERAL_SUGGESTIONS,
+        )
 
     def _catalog_answer(
         self, message: str, profile: dict, access_token: str | None,
