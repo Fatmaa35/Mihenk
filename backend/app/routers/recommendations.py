@@ -116,8 +116,11 @@ async def chat_with_book_assistant(
         recent_books=recent_books,
         quotes=quotes,
     )
-    repository.save_chat_message(user_id, chat_session["id"], "assistant", result.answer,
-                                 [book.model_dump() for book in result.books], session["access_token"])
+    repository.save_chat_message(
+        user_id, chat_session["id"], "assistant", result.answer,
+        [book.model_dump() for book in result.books], session["access_token"],
+        sources=[source.model_dump() for source in result.sources],
+    )
     result.session_id = chat_session["id"]
     return result
 

@@ -1,5 +1,6 @@
 import asyncio
 
+from app.services.ai.assistant_answer import AssistantAnswer
 from app.services.ai.chatbot import BookChatbot
 from app.services.ai.gemini import GeminiUnavailable
 
@@ -110,3 +111,31 @@ def test_unreachable_provider_answers_from_catalog_instead_of_dead_end() -> None
     assert response.intent == "general"
     assert "Tutunamayanlar" in response.answer
     assert [book.title for book in response.books] == ["Tutunamayanlar"]
+<<<<<<< HEAD
+
+
+class KaynakliExplainer:
+    """Web'e bakıp kaynak döndüren sağlayıcıyı taklit eder."""
+
+    enabled = True
+
+    async def answer_book_question(self, question: str, **kwargs):
+        return AssistantAnswer("Ödül 2026'da verildi.", [
+            {"title": "Resmî ödül sitesi", "url": "https://ornek.org/odul", "domain": "ornek.org"},
+        ])
+
+
+def test_web_sources_reach_the_chat_response() -> None:
+    chatbot = BookChatbot(KataloglaOnerenRecommender(), KaynakliExplainer(), "unused")
+    response = asyncio.run(chatbot.reply("Bu yılın Booker ödülü kime gitti?", PROFILE, DASHBOARD))
+    assert [source.url for source in response.sources] == ["https://ornek.org/odul"]
+    assert response.sources[0].title == "Resmî ödül sitesi"
+
+
+def test_answer_without_web_search_reports_no_sources() -> None:
+    """Kaynak listesi uydurulmaz: model web'e bakmadıysa liste boş kalır."""
+    chatbot = BookChatbot(KataloglaOnerenRecommender(), FakeExplainer(), "unused")
+    response = asyncio.run(chatbot.reply("Novella nedir?", PROFILE, DASHBOARD))
+    assert response.sources == []
+=======
+>>>>>>> origin/main

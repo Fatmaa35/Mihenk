@@ -271,9 +271,10 @@ export type NotificationPreferences = {
 
 export type ChatBook = { id: string; title: string; author: string; genre: string; cover_url?: string | null }
 export type ChatAction = { action_type: string; book_id: string; book_title: string; arguments: Record<string, string | number | boolean>; confirmation: string }
-export type ChatReply = { intent: string; answer: string; books: ChatBook[]; suggestions: string[]; pending_action: ChatAction | null; session_id: string | null }
+export type ChatSource = { title: string; url: string; domain?: string | null }
+export type ChatReply = { intent: string; answer: string; books: ChatBook[]; sources: ChatSource[]; suggestions: string[]; pending_action: ChatAction | null; session_id: string | null }
 export type ChatSession = { id: string; title: string; updated_at?: string; is_pinned?: boolean }
-export type ChatMessage = { id?: string; role: 'user' | 'assistant'; content: string; books?: ChatBook[] }
+export type ChatMessage = { id?: string; role: 'user' | 'assistant'; content: string; books?: ChatBook[]; sources?: ChatSource[] }
 export type ActiveView = 'discover' | 'catalog' | 'library' | 'insights' | 'alerts' | 'quality'
 
 /* ---------- Okuma seansları ve alıntılar ---------- */

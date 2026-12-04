@@ -3,6 +3,7 @@ from time import perf_counter
 from typing import Callable
 
 from app.schemas import CharacterRecommendationResponse
+from app.services.ai.assistant_answer import AssistantAnswer, kaynaklari_cikar
 from app.services.ai.assistant_prompt import ASSISTANT_SYSTEM_PROMPT, build_assistant_context
 from app.services.ai.llm_profiles import ASSISTANT_PROFILE, MATCHER_PROFILE
 from app.services.ai.prompts import SYSTEM_PROMPT, build_prompt
@@ -24,11 +25,13 @@ class GeminiExplainer:
         usage_sink: Callable[[dict], None] | None = None,
         input_cost_per_million: float = 0,
         output_cost_per_million: float = 0,
+        web_search: bool = False,
     ) -> None:
         self.api_key = api_key
         self.model = model
         self.enabled = enabled and bool(api_key)
         self.provider = "gemini"
+        self.web_search = web_search
         self.usage_sink = usage_sink
         self.input_cost_per_million = input_cost_per_million
         self.output_cost_per_million = output_cost_per_million
@@ -143,13 +146,20 @@ class GeminiExplainer:
                 config=types.GenerateContentConfig(
                     system_instruction=ASSISTANT_SYSTEM_PROMPT,
                     temperature=ASSISTANT_PROFILE.temperature,
+                    # Arama yalnızca açıkken verilir. Kapalıysa model web'e hiç
+                    # bakmaz ve kaynak listesi boş döner; yanıtta da web'e
+                    # bakmadığını söylemesi istemde yazılı.
+                    tools=(
+                        [types.Tool(google_search=types.GoogleSearch())]
+                        if self.web_search else None
+                    ),
                 ),
             )
-            answer = response.text.strip()
+            answer = (response.text or "").strip()
             if not answer or len(answer) > 8_000:
                 raise ValueError("Geçersiz Gemini yanıtı")
             self._record_usage("chat", started, True, *self._gemini_tokens(response))
-            return answer
+            return AssistantAnswer(answer, kaynaklari_cikar(response))
         except Exception as error:
             self._record_usage("chat", started, False)
             raise GeminiUnavailable("Gemini edebiyat danışmanına ulaşılamadı.") from error

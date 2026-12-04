@@ -25,8 +25,9 @@ frontend/playwright-report/
 tmp/
 *.log
 
-# Yerel düzenleyici eklenti ayarları depoda tutulmaz.
-.claude/
+# Yerel düzenleyici ve araç ayarları depoda tutulmaz.
+.editor-local/
+.tool-local/
 
 # Ekran görüntüsü çekerken kullanılan demo kapakları; ürünün parçası değil.
 backend/app/static/demo-kapak/

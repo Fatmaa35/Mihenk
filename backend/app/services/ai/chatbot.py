@@ -173,6 +173,16 @@ class BookChatbot:
                     ),
                     suggestions=self.GENERAL_SUGGESTIONS,
                 )
+<<<<<<< HEAD
+                return ChatResponse(
+                    intent="general", answer=answer,
+                    # Kaynaklar yalnızca modelin gerçekten baktığı adreslerdir;
+                    # listeyi arayüz olduğu gibi gösterir.
+                    sources=getattr(answer, "sources", []) or [],
+                    suggestions=self.GENERAL_SUGGESTIONS,
+                )
+=======
+>>>>>>> origin/main
             except GeminiUnavailable:
                 pass
         # Model susarsa soru boş dönmez: katalogda konuya en yakın kayıtlar

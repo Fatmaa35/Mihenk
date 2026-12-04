@@ -96,6 +96,19 @@ class ChatBook(BaseModel):
     cover_url: str | None = None
 
 
+class ChatSource(BaseModel):
+    """Asistanın yanıtında dayandığı web kaynağı.
+
+    Kaynak listesi boşsa asistan web'e hiç bakmamıştır: yanıt kendi genel
+    bilgisinden ya da kullanıcının kendi verisinden gelir. Bunu yanıt metni
+    söyler; burada uydurma bir kaynak asla üretilmez.
+    """
+
+    title: str
+    url: str
+    domain: str | None = None
+
+
 class ChatAction(BaseModel):
     action_type: Literal["add_to_library", "favorite", "set_price_alert", "update_progress", "finish_book"]
     book_id: str
@@ -131,6 +144,7 @@ class ChatResponse(BaseModel):
                     "quote_source", "out_of_scope"]
     answer: str
     books: list[ChatBook] = Field(default_factory=list)
+    sources: list[ChatSource] = Field(default_factory=list)
     suggestions: list[str] = Field(default_factory=list)
     pending_action: ChatAction | None = None
     session_id: str | None = None
