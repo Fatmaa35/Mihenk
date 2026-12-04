@@ -14,14 +14,37 @@ class BookChatbot:
         "Şu an ne okuyorum?",
         "Yıllık hedefim nasıl gidiyor?",
     ]
+    GENERAL_SUGGESTIONS = [
+        "Bu yazarın öne çıkan eserleri neler?",
+        "Bu akımın temel özellikleri neler?",
+        "Benzer bir kitap öner",
+    ]
     RECOMMENDATION_SIGNALS = (
         "öner", "tavsiye", "ne okuyayım", "benzer kitap", "okumalıyım",
         "kitap bul", "roman bul", "öykü bul",
     )
+    # Kapsam dışı işaretler uzun ve açık tutulur. Tek kelimelik yasaklar
+    # edebiyatı kesiyordu: "dava" Kafka'nın romanı, "ilaç" bir deneme konusu,
+    # "programlama" bir kitap türü olabilir. Kısa kelime yerine ancak kitapla
+    # ilgisi kalmayan kalıplar reddedilir; kalanını modelin kendi kapsam
+    # kuralları eler.
     OUT_OF_SCOPE_SIGNALS = (
         "hava durumu", "maç sonucu", "borsa", "kripto", "yatırım tavsiyesi",
-        "hastalığım", "ilaç", "teşhis", "hukuki", "dava", "kod yaz",
-        "programlama", "cumhurbaşkanı", "seçim sonucu", "yemek tarifi",
+        "hastalığım ne", "hangi ilacı", "ilaç dozu", "teşhis koy",
+        "hukuki tavsiye", "davamı", "kod yaz", "yemek tarifi",
+        "seçim sonucu", "kime oy ver",
+    )
+    # Kitaplık ve istatistik dalları yalnızca kişi kendi rafını sorduğunda
+    # açılır. Eskiden "favori" ya da "hedef" geçen her soru buraya düşüyordu:
+    # "Tolstoy'un favori yazarı kimdi?" kitaplık listesiyle yanıtlanıyordu.
+    LIBRARY_SIGNALS = (
+        "kitaplığım", "kitaplığımda", "rafım", "rafımda", "raflarım",
+        "şu an ne okuyorum", "ne okuyorum", "neler okuyorum", "okuduğum kitaplar",
+        "favorilerim", "favorilerimi", "favori kitaplarım", "favorilerimde",
+    )
+    STATS_SIGNALS = (
+        "hedefim", "hedefime", "istatistiklerim", "istatistiğim",
+        "kaç kitap okudum", "kaç sayfa okudum", "okuma serim", "güncel serim",
     )
 
     def __init__(self, recommender, explainer: GeminiExplainer, fallback_model: str) -> None:
@@ -72,7 +95,7 @@ class BookChatbot:
                 suggestions=["Onayla", "Vazgeç"],
             )
 
-        if self._contains(normalized, "şu an", "okuyorum", "kitaplığım", "favori"):
+        if self._contains(normalized, *self.LIBRARY_SIGNALS):
             reading = profile["reading_books"]
             favorites = profile["favorite_books"]
             if "favori" in normalized:
@@ -93,10 +116,7 @@ class BookChatbot:
                 suggestions=["Favorilerimi göster", "Hedefim nasıl gidiyor?", "Yeni bir kitap öner"],
             )
 
-        if self._contains(
-            normalized, "hedef", "istatistik", "kaç kitap okudum",
-            "kaç sayfa okudum", "okuma serim", "güncel serim",
-        ):
+        if self._contains(normalized, *self.STATS_SIGNALS):
             goal = dashboard["goal"]
             answer = (
                 f"{dashboard['year']} hedefin {goal['target_books']} kitap. "
@@ -111,7 +131,7 @@ class BookChatbot:
 
         if not self._contains(normalized, *self.RECOMMENDATION_SIGNALS):
             return await self._general_answer(
-                message, profile, history or [], active_view_context
+                message, profile, history or [], active_view_context, access_token
             )
 
         summary, candidates = self.recommender.recommend(
@@ -140,28 +160,51 @@ class BookChatbot:
 
     async def _general_answer(
         self, message: str, profile: dict, history: list[dict],
-        active_view_context: dict | None,
+        active_view_context: dict | None, access_token: str | None = None,
     ) -> ChatResponse:
         answer_method = getattr(self.explainer, "answer_book_question", None)
-        if not callable(answer_method):
-            answer = (
-                "Genel edebiyat sohbeti şu anda çevrimdışı. Yine de katalogdan kitap önerebilir, "
-                "kitaplığını ve okuma hedefini yorumlayabilirim."
-            )
-        else:
+        if callable(answer_method):
             try:
-                answer = await answer_method(
-                    message, profile=profile, history=history,
-                    active_view_context=active_view_context,
+                return ChatResponse(
+                    intent="general",
+                    answer=await answer_method(
+                        message, profile=profile, history=history,
+                        active_view_context=active_view_context,
+                    ),
+                    suggestions=self.GENERAL_SUGGESTIONS,
                 )
             except GeminiUnavailable:
-                answer = (
-                    "Edebiyat danışmanına şu anda ulaşamıyorum. Biraz sonra tekrar deneyebilir "
-                    "veya katalogdan öneri isteyebilirsin."
-                )
+                pass
+        # Model susarsa soru boş dönmez: katalogda konuya en yakın kayıtlar
+        # gösterilir. Eski davranış yalnızca "ulaşamıyorum" diyordu.
+        return self._catalog_answer(message, profile, access_token)
+
+    def _catalog_answer(
+        self, message: str, profile: dict, access_token: str | None,
+    ) -> ChatResponse:
+        try:
+            _, candidates = self.recommender.recommend(
+                message, profile, 3, access_token=access_token,
+            )
+        except Exception:
+            candidates = []
+        books = [item["book"] for item in candidates]
+        if books:
+            answer = (
+                "Edebiyat danışmanına şu anda ulaşamıyorum, bu yüzden kendi bilgimle "
+                "yorum yapmak yerine katalogdan konuya en yakın kayıtları getirdim: "
+                + ", ".join(f"{book['title']} ({book['author']})" for book in books)
+                + ". Sorunu birazdan yeniden sorarsan ayrıntılı yanıtlayabilirim."
+            )
+        else:
+            answer = (
+                "Edebiyat danışmanına şu anda ulaşamıyorum ve katalogda bu soruya yakın "
+                "bir kayıt da bulamadım. Biraz sonra tekrar denersen yanıtlayabilirim; "
+                "dilersen kitaplığını ya da okuma hedefini birlikte gözden geçirebiliriz."
+            )
         return ChatResponse(
-            intent="general", answer=answer,
-            suggestions=["Roman ile novella farkı nedir?", "Modernizm nedir?", "Bana kitap öner"],
+            intent="general", answer=answer, books=self._chat_books(books),
+            suggestions=self.GENERAL_SUGGESTIONS,
         )
 
     @staticmethod
