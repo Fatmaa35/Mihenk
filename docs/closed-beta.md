@@ -17,7 +17,7 @@
 - `notification_opt_in`
 - `feedback_submitted`
 
-Admin özeti `GET /admin/beta-dashboard?days=30` üzerinden aktif kullanıcı, onboarding tamamlama,
+Admin özeti yönetim panelindeki beta ekranı üzerinden aktif kullanıcı, onboarding tamamlama,
 geri bildirim sayısı, ortalama puan ve olay dağılımını verir. Ham geri bildirim yalnızca editor/admin rolüne açıktır.
 
 ## Haftalık ritim

@@ -34,7 +34,7 @@ Herkese açık kayıt ve admin davetleri birlikte kullanılabilir.
 6. Backend'de `SUPABASE_SECRET_KEY` bulunmalı. Davetler yalnızca sunucudan bu
    anahtarla gönderilir; tarayıcıya anahtar ya da davet tokenı döndürülmez.
 
-`POST /admin/invitations` yalnızca `display_name` ve `email` kullanır.
+Davet isteği yalnızca ad ve e-posta alanlarını kullanır.
 Rol yükseltmez ve istemciden yönlendirme adresi kabul etmez. Gönderimler mevcut
 alıcı/uygulama e-posta kotasına tabidir; başarılı işlemler `user.invited` olarak
 kullanıcı kimliğiyle denetim kaydına yazılır.

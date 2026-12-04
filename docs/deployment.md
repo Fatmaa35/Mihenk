@@ -1,6 +1,8 @@
 # Production deployment
 
-Mihenk tek bir container imajı olarak paketlenir. Production trafiği TLS sonlandıran bir reverse proxy üzerinden `127.0.0.1:8010` adresine iletilmelidir.
+Mihenk tek bir container imajı olarak paketlenir. Production trafiği TLS
+sonlandıran bir reverse proxy üzerinden uygulamaya iletilir; uygulama portu
+doğrudan internete açılmaz.
 
 ## Ortamlar
 
@@ -25,7 +27,7 @@ Yerel ayarlar `backend/.env` dosyasından okunur.
 3. Supabase migrasyonları staging projesine uygulanır; `supabase test db`, Security ve Performance Advisor temizlenir.
 4. Staging smoke ve geri yükleme testi geçer.
 5. İmaj değişmez digest ile production'a alınır.
-6. `/ready`, `/health`, login P95 ve 5xx oranı izlenir.
+6. Sağlık uçları, gecikme ve hata oranı izlenir.
 7. Sorunda önceki imaj digest'ine dönülür; veri kaybettiren down migration yapılmaz.
 
 ```powershell
@@ -34,8 +36,8 @@ $env:MIHENK_IMAGE='registry.example.com/mihenk:<git-sha>'
 docker compose --env-file backend/.env.production -f infra/compose.production.yml up -d
 ```
 
-Caddy `APP_DOMAIN` için TLS sertifikasını otomatik yönetir. DNS kaydı sunucuya yönlenmeden ve 80/443
-portları açılmadan yayın başlatılmamalıdır. Uygulama portu doğrudan internete açılmaz.
+Reverse proxy TLS sertifikasını otomatik yönetir. DNS kaydı sunucuya
+yönlenmeden ve HTTP/HTTPS portları açılmadan yayın başlatılmamalıdır.
 
 ## Supabase release kapısı
 
@@ -70,22 +72,13 @@ docker compose --env-file backend/.env.production -f infra/compose.production.ym
 
 Supabase PITR/yedek politikası ile üç ayda bir ayrı staging projesine geri yükleme tatbikatı release takvimine bağlanır.
 
-## Aktif kulüp kitabı düzeltmesi
+## Yapay zekâ sağlayıcısı
 
-`backend/supabase/migrations/20260907144425_single_active_club_read.sql`
-kulüp başına tek `reading` kaydı sağlar. Mevcut birden fazla aktif kayıtta en yeni
-`created_at` değerini korur; diğerlerini `planned` yapar. Kitaplar, tartışmalar ve
-okuma ilerlemeleri silinmez. Trigger ve unique index birlikte uygulanmalıdır.
-Yeni seçimler aynı veritabanı işlemi içinde önceki aktif kitabı planlıya alır.
-Bu migration canlıya uygulanmadan PostgreSQL tarafındaki çoklu aktif kayıt
-sorunu tamamen çözülmüş sayılmaz.
+Sağlayıcı ve model, ortam değişkenleriyle seçilir; hangi değişkenlerin
+gerektiğini `backend/.env.production.example` gösterir. Anahtarlar yalnızca
+barındırma sağlayıcısının ortam ekranında tutulur, Git'e girmez.
 
-### Ollama Cloud
-
-Render Environment: set `LLM_ENABLED=true`, `AI_PROVIDER=ollama`,
-`OLLAMA_BASE_URL=https://ollama.com`, `OLLAMA_MODEL=gemma4:31b`, and
-`OLLAMA_API_KEY` to your secret from https://ollama.com/settings/keys.
-Deploy the backend with Cloud authentication support before enabling it.
-The base URL must not include `/api`; the application appends `/api/chat`.
-Keep the key in Render, never in Git. Local Ollama can still run without a key.
-Cloud model names: https://ollama.com/api/tags.
+İki sağlayıcı desteklenir ve biri düşerse diğerine devredilir. Model adları
+sağlayıcı tarafında değişebilir: kapanan bir model adı her çağrıda 404
+döndürür ve asistan hiç yanıt veremez. Böyle bir durumda hata sebebi
+yönetici panelindeki hata kayıtlarında görünür.
