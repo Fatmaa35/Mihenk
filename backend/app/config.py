@@ -41,7 +41,11 @@ class Settings:
     recovery_redirect_url: str = RECOVERY_REDIRECT_URL
     gemini_api_key: str = os.getenv("GEMINI_API_KEY", "")
     google_books_api_key: str = os.getenv("GOOGLE_BOOKS_API_KEY", "")
-    gemini_model: str = os.getenv("GEMINI_MODEL", "gemini-2.5-flash")
+    # gemini-2.5-flash yeni anahtarlara kapandı: o adla kurulan her yeni ortam
+    # 404 alıyor ve asistan hiç yanıt veremiyordu. Varsayılan, API'nin kendi
+    # yönlendirdiği sürüm. Anahtarın başka bir modele erişimi varsa
+    # GEMINI_MODEL ile geçilebilir.
+    gemini_model: str = os.getenv("GEMINI_MODEL", "gemini-3.5-flash-lite")
     llm_enabled: bool = os.getenv("LLM_ENABLED", "false").lower() == "true"
     ai_provider: str = os.getenv("AI_PROVIDER", "gemini").strip().lower()
     # Asistanın web'e bakması ücretli bir ek çağrıdır; kapatılabilir olmalı.
