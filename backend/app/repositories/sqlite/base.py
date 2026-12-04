@@ -72,7 +72,7 @@ class SQLiteBase:
             upgrades = {
                 "action_executions": {"status": "TEXT NOT NULL DEFAULT 'succeeded'", "action_payload_json": "TEXT NOT NULL DEFAULT '{}'", "inverse_action_json": "TEXT", "error_code": "TEXT", "duration_ms": "INTEGER NOT NULL DEFAULT 0", "undone_at": "TEXT"},
                 "chat_sessions": {"is_pinned": "INTEGER NOT NULL DEFAULT 0", "is_archived": "INTEGER NOT NULL DEFAULT 0"},
-                "chat_messages": {"citations_json": "TEXT NOT NULL DEFAULT '[]'", "edited_at": "TEXT", "deleted_at": "TEXT"},
+                "chat_messages": {"citations_json": "TEXT NOT NULL DEFAULT '[]'", "sources_json": "TEXT NOT NULL DEFAULT '[]'", "edited_at": "TEXT", "deleted_at": "TEXT"},
                 "reading_plans": {"reminder_time": "TEXT NOT NULL DEFAULT '20:00'", "timezone": "TEXT NOT NULL DEFAULT 'Europe/Istanbul'", "excluded_weekdays_json": "TEXT NOT NULL DEFAULT '[]'", "weekday_pages": "INTEGER", "weekend_pages": "INTEGER", "delivery_channel": "TEXT NOT NULL DEFAULT 'in_app'", "status": "TEXT NOT NULL DEFAULT 'active'"},
                 "book_clubs": {"rules": "TEXT NOT NULL DEFAULT ''"},
                 "book_club_progress": {"daily_target_pages": "INTEGER NOT NULL DEFAULT 10"},

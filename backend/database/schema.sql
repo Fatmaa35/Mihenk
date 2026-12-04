@@ -403,6 +403,7 @@ CREATE TABLE IF NOT EXISTS chat_messages (
     content TEXT NOT NULL,
     books_json TEXT NOT NULL DEFAULT '[]',
     citations_json TEXT NOT NULL DEFAULT '[]',
+    sources_json TEXT NOT NULL DEFAULT '[]',
     edited_at TEXT,
     deleted_at TEXT,
     created_at TEXT NOT NULL

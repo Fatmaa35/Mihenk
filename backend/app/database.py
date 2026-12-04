@@ -77,7 +77,7 @@ class Repository(SQLiteLiveRoomsMixin):
             upgrades = {
                 "action_executions": {"status": "TEXT NOT NULL DEFAULT 'succeeded'", "action_payload_json": "TEXT NOT NULL DEFAULT '{}'", "inverse_action_json": "TEXT", "error_code": "TEXT", "duration_ms": "INTEGER NOT NULL DEFAULT 0", "undone_at": "TEXT"},
                 "chat_sessions": {"is_pinned": "INTEGER NOT NULL DEFAULT 0", "is_archived": "INTEGER NOT NULL DEFAULT 0"},
-                "chat_messages": {"citations_json": "TEXT NOT NULL DEFAULT '[]'", "edited_at": "TEXT", "deleted_at": "TEXT"},
+                "chat_messages": {"citations_json": "TEXT NOT NULL DEFAULT '[]'", "sources_json": "TEXT NOT NULL DEFAULT '[]'", "edited_at": "TEXT", "deleted_at": "TEXT"},
                 "reading_plans": {"reminder_time": "TEXT NOT NULL DEFAULT '20:00'", "timezone": "TEXT NOT NULL DEFAULT 'Europe/Istanbul'", "excluded_weekdays_json": "TEXT NOT NULL DEFAULT '[]'", "weekday_pages": "INTEGER", "weekend_pages": "INTEGER", "delivery_channel": "TEXT NOT NULL DEFAULT 'in_app'", "status": "TEXT NOT NULL DEFAULT 'active'"},
                 "book_clubs": {"rules": "TEXT NOT NULL DEFAULT ''"},
                 "book_club_progress": {"daily_target_pages": "INTEGER NOT NULL DEFAULT 10"},
@@ -1566,10 +1566,12 @@ class Repository(SQLiteLiveRoomsMixin):
                 (session_id, user_id, limit),
             ).fetchall()
         return [{**dict(row), "books": json.loads(row["books_json"] or "[]"),
-                 "citations": json.loads(row["citations_json"] or "[]")} for row in reversed(rows)]
+                 "citations": json.loads(row["citations_json"] or "[]"),
+                 "sources": json.loads(row["sources_json"] or "[]")} for row in reversed(rows)]
 
     def save_chat_message(self, user_id: str, session_id: str, role: str, content: str,
-                          books: list[dict] | None = None, access_token: str | None = None) -> dict:
+                          books: list[dict] | None = None, access_token: str | None = None,
+                          sources: list[dict] | None = None) -> dict:
         now, message_id = datetime.now(timezone.utc).isoformat(), str(uuid4())
         with self.connect() as connection:
             session = connection.execute(
@@ -1579,8 +1581,12 @@ class Repository(SQLiteLiveRoomsMixin):
                 raise KeyError("Sohbet bulunamadı.")
             citations = [{"book_id": book.get("id"), "title": book.get("title"), "author": book.get("author")} for book in (books or [])]
             connection.execute(
-                "INSERT INTO chat_messages(id,session_id,user_id,role,content,books_json,citations_json,created_at) VALUES(?,?,?,?,?,?,?,?)",
-                (message_id, session_id, user_id, role, content, json.dumps(books or [], ensure_ascii=False), json.dumps(citations, ensure_ascii=False), now),
+                "INSERT INTO chat_messages(id,session_id,user_id,role,content,books_json,citations_json,sources_json,created_at)"
+                " VALUES(?,?,?,?,?,?,?,?,?)",
+                (message_id, session_id, user_id, role, content,
+                 json.dumps(books or [], ensure_ascii=False),
+                 json.dumps(citations, ensure_ascii=False),
+                 json.dumps(sources or [], ensure_ascii=False), now),
             )
             title = session["title"]
             if title == "Yeni sohbet" and role == "user":
@@ -1590,7 +1596,8 @@ class Repository(SQLiteLiveRoomsMixin):
             ).fetchall()
             summary = " | ".join(f"{row['role']}: {row['content'][:180]}" for row in reversed(summary_rows))[:1200]
             connection.execute("UPDATE chat_sessions SET title=?,summary=?,updated_at=? WHERE id=?", (title, summary, now, session_id))
-        return {"id": message_id, "session_id": session_id, "role": role, "content": content, "books": books or [], "created_at": now}
+        return {"id": message_id, "session_id": session_id, "role": role, "content": content,
+                "books": books or [], "sources": sources or [], "created_at": now}
 
     def update_chat_session(self, user_id: str, session_id: str, changes: dict, access_token: str | None = None) -> dict:
         allowed = {"title", "is_pinned", "is_archived"}
