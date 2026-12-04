@@ -6,12 +6,46 @@
   <a href="https://mihenk-web-production.onrender.com"><b>Canlı uygulama →</b></a>
 </p>
 
-Mihenk; kişiselleştirilmiş kitap önerileri, kitaplık yönetimi, okuma takibi,
-alıntılar ve fiyat alarmları sunan bir web uygulamasıdır. Telefona uygulama
-gibi kurulabilir (PWA) ve arkadaşlarla birlikte okumak ya da ders çalışmak için
-canlı odalar sunar. Uygulama
+Mihenk; edebiyat üzerine konuşabilen kişisel bir asistanın etrafında kurulmuş
+bir okuma uygulamasıdır. Asistanın yanında kişiselleştirilmiş kitap önerileri,
+kitaplık yönetimi, okuma takibi, alıntılar ve fiyat alarmları bulunur. Telefona
+uygulama gibi kurulabilir (PWA) ve arkadaşlarla birlikte okumak ya da ders
+çalışmak için canlı odalar sunar. Uygulama
 [mihenk-web-production.onrender.com](https://mihenk-web-production.onrender.com)
 adresinde yayında; kayıt olup deneyebilirsiniz.
+
+## Kişisel edebiyat asistanı
+
+Mihenk'in merkezinde, edebiyat üzerine konuşabilen bir asistan var. Kitap
+öneren bir kutu değil: eserleri, yazarları ve dönemleri bir ansiklopedi
+genişliğinde anlatır, ama söylediğinin nereden geldiğini de söyler.
+
+**Neyi bilir.** Romandan şiire, denemeden tiyatroya eserler; yazarların
+yaşamları, etkilendikleri ve etkiledikleri; edebiyat tarihi ve akımlar;
+anlatıbilim, ölçü, imge gibi kuram başlıkları; çeviri karşılaştırmaları ve
+basım tarihçeleri; ödüller, dergiler ve edebiyat çevreleri; mitoloji ve
+uyarlamalar; okuma yöntemleri ve külliyat sırası.
+
+**Kaynağını gösterir.** Güncel ya da doğrulanması gereken bir şey sorulduğunda
+web'de arar ve yararlandığı adresleri yanıtın altında listeler. Açıklanabilirlik
+burada bir süs değil: hangi cümlenin aramadan, hangisinin kendi bilgisinden,
+hangisinin senin kendi verinden geldiğini ayırt eder.
+
+**Bulamadığında bulamadığını söyler.** Güvenilir bir kaynak çıkmazsa tahmin
+yürütmez; "aradım ama bunu doğrulayan bir kaynak bulamadım" der ve nereye
+bakılabileceğini önerir — yayınevinin sayfası, ödülün resmî sitesi, bir
+kütüphane kataloğu. Bu bir yönlendirmedir, "orada yazıyor" iddiası değil.
+Yanlış atfedilmiş bir söz, eksik bir yanıttan daha çok zarar verir.
+
+**Senin kitaplığını tanır.** Bir alıntının kaynağını sorduğunda önce senin
+kaydettiğin alıntılara bakar: orada kitap ve sayfa zaten yazılıdır, tahmine
+gerek kalmaz. Rafların, hedefin ve okuma geçmişin konuşmanın içindedir.
+
+**İşlem yapar, ama izinle.** Konuştuğunuz kitabı rafa ekleme, favorilere alma
+ya da ilerleme girme gibi işlemleri önerir; onaylamadan hiçbirini yapmaz.
+
+**Şiir ve alıntıları tekrar etmez.** Yapıştırdığın bir metni olduğu gibi geri
+basmak yerine kaynağını, bağlamını ve ne anlattığını kendi cümleleriyle anlatır.
 
 ## Özellikler
 
@@ -35,8 +69,7 @@ adresinde yayında; kayıt olup deneyebilirsiniz.
   ilerleme, etkinlikler, oylamalar ve okuma odası.
 - **Canlı odalar:** arkadaşlarla aynı anda okuma ya da ders çalışma; kamera ve
   mikrofon yoktur, katılım davet bağlantısı ya da kodla olur.
-- **Kitap asistanı:** yapay zekâ destekli sohbet; rafa ekleme gibi işlemleri
-  yalnızca kullanıcının onayıyla yapar.
+- **Kitap asistanı:** yukarıdaki edebiyat asistanı her ekranda yanındadır.
 - **Fiyatlar ve alarmlar:** kitap açıldığında izinli mağazalarda canlı fiyat
   araması (sonuçlar mağaza mağaza düşer), günlük otomatik tarama ve hedef
   fiyata düşünce bildirim.
@@ -208,85 +241,29 @@ iPhone’da bilmen gerekenler:
 ## Sistem mimarisi
 
 Mihenk tek bir Docker imajıdır: FastAPI sunucusu hem API'yi hem de derlenmiş
-React uygulamasını aynı adresten sunar. Canlıda Render'da (Frankfurt) çalışır;
-veriler ve kimlik doğrulama Supabase'de, hız sınırı ve metrikler Redis'te
-tutulur. Yapay zekâ, katalog, e-posta ve fiyat kaynakları dış servislerdir;
-zamanlanmış işler GitHub Actions üzerinde çalışır.
+React uygulamasını aynı adresten sunar. Veriler ve kimlik doğrulama yönetilen
+bir Postgres servisinde durur; yapay zekâ, katalog, e-posta ve fiyat kaynakları
+dış servislerdir. Zamanlanmış işler ayrı koşar.
 
 ```mermaid
-flowchart TB
-  subgraph Istemci["Tarayıcı / PWA"]
-    SPA["React SPA<br/>TanStack Query"]
-    SW["Servis çalışanı<br/>önbellek, web push"]
-  end
-  subgraph Render["Render · tek Docker imajı"]
-    API["FastAPI<br/>router → servis → depo"]
-    Redis[("Redis<br/>hız sınırı, metrik")]
-  end
-  subgraph Supabase["Supabase"]
-    Auth["Auth<br/>kayıt, giriş, oturum"]
-    PG[("PostgreSQL<br/>RLS, pgvector")]
-  end
-  subgraph Dis["Dış servisler"]
-    AI["Ollama Cloud / Gemini<br/>asistan, açıklama, embedding"]
-    Catalog["Google Books<br/>Open Library"]
-    SMTP["Brevo SMTP<br/>e-posta"]
-    Shops["Kitap mağazaları<br/>fiyatlar"]
-    Push["Tarayıcı push servisi"]
-  end
-  subgraph Zaman["Zamanlanmış işler"]
-    GHA["GitHub Actions<br/>hatırlatma, saklama, yedek"]
-    GHAP["GitHub Actions<br/>günlük fiyat taraması"]
-  end
-  SPA -- "HTTPS + HTTP-only çerez" --> API
-  SW -. "kabuk önbelleği" .-> SPA
-  API --> Redis
-  API -- "REST" --> PG
-  API -- "token" --> Auth
-  API --> AI
-  API --> Catalog
-  API --> SMTP
-  API -- "kitap açılınca canlı arama" --> Shops
-  API -- "VAPID" --> Push
-  Push -.-> SW
-  GHA --> PG
-  GHAP --> Shops
+flowchart LR
+  Istemci["Tarayıcı / PWA"] -- "HTTPS" --> Sunucu["Uygulama sunucusu<br/>API + arayüz"]
+  Sunucu --> Veri[("Veritabanı ve kimlik doğrulama")]
+  Sunucu --> Dis["Dış servisler<br/>yapay zekâ, katalog, e-posta, fiyat"]
+  Zaman["Zamanlanmış işler"] --> Sunucu
 ```
 
-| Bileşen | Görevi | Kod |
-| --- | --- | --- |
-| React SPA | Tüm ekranlar; sunucu verisini TanStack Query ile önbelleğe alır ve yeniler | `frontend/src/spa`, `frontend/src/features` |
-| Servis çalışanı ve manifest | Ana ekrana kurulum, uygulama kabuğunun önbelleği, web push bildirimleri | `backend/app/static/service-worker.js`, `manifest.webmanifest` |
-| FastAPI | API, güvenlik katmanı (köken denetimi, hız sınırı), SPA'nın sunulması | `backend/app/main.py`, `backend/app/routers` |
-| Servisler | Öneri ve arama, yapay zekâ, katalog, fiyat, okuma ve bildirim mantığı | `backend/app/services` |
-| Depo katmanı | 13 alanlı veri sözleşmesi; yerelde SQLite, canlıda Supabase | `backend/app/repositories` |
-| Supabase | PostgreSQL, satır düzeyinde güvenlik (RLS), kimlik doğrulama, vektör arama | `backend/supabase/migrations` |
-| Redis | Dağıtık hız sınırı, e-posta gönderim koruması, metrikler | `backend/app/services/common/security.py` |
-| GitHub Actions | Test ve güvenlik taraması, hatırlatmalar, veri saklama, günlük fiyat taraması, şifreli yedek, imaj yayını | `.github/workflows` |
+| Katman | Görevi |
+| --- | --- |
+| Arayüz | Tüm ekranlar; sunucu verisini önbelleğe alır ve yeniler |
+| Uygulama sunucusu | API, yetkilendirme ve arayüzün sunulması |
+| Servisler | Öneri ve arama, asistan, katalog, fiyat, okuma ve bildirim mantığı |
+| Depo katmanı | Tek bir veri sözleşmesi; yerelde SQLite, canlıda yönetilen Postgres |
+| Zamanlanmış işler | Test ve güvenlik taraması, hatırlatmalar, saklama, fiyat taraması, yedek |
 
-Güvenlik, bu katmanların kendisine gömülüdür: oturumlar sunucuda doğrulanır,
-her yetki denetimi API'de yapılır ve kullanıcıya ait veriler veritabanında satır
-düzeyinde korunur. Uygulama ayrıca köken denetimi, hız sınırı ve standart
-güvenlik başlıklarıyla gelir. Ayrıntılar bilerek burada anlatılmaz; ilgilenen
-`backend/app/services/common/security.py` dosyasına bakabilir.
-
-### Sunucunun katmanları
-
-Her istek aynı yoldan geçer. Router'lar yalnızca HTTP ile ilgilenir; iş
-kuralları servislerde, veri erişimi depo katmanındadır. Depo katmanı bir
-sözleşmeye (`contracts.py`) bağlıdır: aynı kod yerelde SQLite ile, canlıda
-Supabase ile çalışır ve iki uygulama da aynı sözleşme testlerinden geçer.
-
-```mermaid
-flowchart TB
-  Req["HTTP isteği"] --> MW["Güvenlik katmanı<br/>köken denetimi, hız sınırı, güvenlik başlıkları"]
-  MW --> Router["Router<br/>auth, catalog, library, community,<br/>recommendations, live_rooms, admin…"]
-  Router --> Session["Oturum<br/>çerez ya da Bearer anahtar, gerekirse yenileme"]
-  Session --> Service["Servisler<br/>öneri, yapay zekâ, fiyat, okuma"]
-  Service --> Contract["Depo sözleşmesi<br/>13 alan: kitaplık, topluluk, kulüp, canlı oda…"]
-  Contract --> SQLite[("SQLite<br/>yerel ve testler")]
-  Contract --> Supa[("Supabase<br/>production")]
-```
+Oturumlar sunucuda doğrulanır, her yetki denetimi sunucu tarafında yapılır ve
+kullanıcıya ait veriler veritabanında satır düzeyinde korunur. Koruma
+katmanlarının ayrıntıları ve yapılandırması bilerek burada anlatılmaz.
 
 ## Proje yapısı
 
@@ -361,13 +338,6 @@ açılırken kendiliğinden kurulur. Production'daki Supabase için değişiklik
 `backend/supabase/migrations/` klasöründedir ve kod yayınlanmadan önce
 uygulanır: Supabase › SQL Editor'da dosyanın içeriği çalıştırılır ya da
 `backend/` içinden `supabase db push` kullanılır.
-
-| Migration | İçerik |
-| --- | --- |
-| `20260904135204_production_security_hardening.sql` | Güvenlik sıkılaştırması |
-| `20260905123206_request_boundary_hardening.sql` | İstek sınırı korumaları |
-| `20260907144425_single_active_club_read.sql` | Kulüp başına tek aktif kitap |
-| `20261101140000_live_rooms.sql` | Canlı odalar: oda, üye ve mesaj tabloları |
 
 ## Dağıtım ve kullanım
 
