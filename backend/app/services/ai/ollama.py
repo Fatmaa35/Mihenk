@@ -15,6 +15,7 @@ from app.services.ai.gemini import (
     GeminiUnavailable,
 )
 from app.services.ai.prompts import SYSTEM_PROMPT, build_prompt
+from app.services.ai.assistant_answer import AssistantAnswer
 from app.services.ai.assistant_prompt import ASSISTANT_SYSTEM_PROMPT, build_assistant_context
 from app.services.ai.llm_profiles import ASSISTANT_PROFILE, MATCHER_PROFILE
 
@@ -157,7 +158,8 @@ class OllamaExplainer(GeminiExplainer):
             if not answer or len(answer) > 8_000:
                 raise ValueError("Geçersiz Ollama yanıtı")
             self._record_usage("chat", started, True, *self._ollama_tokens(payload))
-            return answer
+            # Ollama yolunda web araması yok; kaynak listesi bilerek boştur.
+            return AssistantAnswer(answer, [])
         except (httpx.HTTPError, KeyError, ValueError) as error:
             self._record_failure("chat", started, error)
             raise GeminiUnavailable("Ollama genel kitap danışmanına ulaşılamadı.") from error

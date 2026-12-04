@@ -165,12 +165,15 @@ class BookChatbot:
         answer_method = getattr(self.explainer, "answer_book_question", None)
         if callable(answer_method):
             try:
+                answer = await answer_method(
+                    message, profile=profile, history=history,
+                    active_view_context=active_view_context,
+                )
                 return ChatResponse(
-                    intent="general",
-                    answer=await answer_method(
-                        message, profile=profile, history=history,
-                        active_view_context=active_view_context,
-                    ),
+                    intent="general", answer=answer,
+                    # Kaynaklar yalnızca modelin gerçekten baktığı adreslerdir;
+                    # listeyi arayüz olduğu gibi gösterir.
+                    sources=getattr(answer, "sources", []) or [],
                     suggestions=self.GENERAL_SUGGESTIONS,
                 )
             except GeminiUnavailable:

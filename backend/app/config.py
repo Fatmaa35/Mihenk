@@ -44,6 +44,9 @@ class Settings:
     gemini_model: str = os.getenv("GEMINI_MODEL", "gemini-2.5-flash")
     llm_enabled: bool = os.getenv("LLM_ENABLED", "false").lower() == "true"
     ai_provider: str = os.getenv("AI_PROVIDER", "gemini").strip().lower()
+    # Asistanın web'e bakması ücretli bir ek çağrıdır; kapatılabilir olmalı.
+    # Yalnızca Gemini yolunda çalışır, Ollama'nın arama aracı yoktur.
+    assistant_web_search: bool = os.getenv("ASSISTANT_WEB_SEARCH", "true").lower() == "true"
     ollama_base_url: str = os.getenv("OLLAMA_BASE_URL", "http://127.0.0.1:11434").strip().rstrip("/")
     ollama_api_key: str = field(default=os.getenv("OLLAMA_API_KEY", "").strip(), repr=False)
     ollama_model: str = os.getenv("OLLAMA_MODEL", "gemma4:cloud").strip()

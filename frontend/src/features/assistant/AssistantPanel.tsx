@@ -31,6 +31,21 @@ function Message({ message, onOpenBook }: { message: ChatMessage; onOpenBook: (i
           ))}
         </ul>
       )}
+      {!!message.sources?.length && (
+        <div className="chat-message__sources">
+          <p className="chat-message__sources-title">Yararlandığı kaynaklar</p>
+          <ol>
+            {message.sources.map((source) => (
+              <li key={source.url}>
+                <a href={source.url} target="_blank" rel="noreferrer noopener">
+                  {source.title}
+                </a>
+                {source.domain && <span>{source.domain}</span>}
+              </li>
+            ))}
+          </ol>
+        </div>
+      )}
     </li>
   )
 }
@@ -88,7 +103,7 @@ export function AssistantPanel({ open, onClose }: { open: boolean; onClose: () =
       {
         onSuccess: (reply) => {
           if (reply.session_id) setSessionId(reply.session_id)
-          setMessages((current) => [...current, { role: 'assistant', content: reply.answer || 'Yanıt oluşturulamadı.', books: reply.books }])
+          setMessages((current) => [...current, { role: 'assistant', content: reply.answer || 'Yanıt oluşturulamadı.', books: reply.books, sources: reply.sources }])
           setSuggestions(reply.suggestions)
           if (reply.pending_action) setPendingAction(reply.pending_action)
         },

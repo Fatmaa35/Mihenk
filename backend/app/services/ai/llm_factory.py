@@ -8,6 +8,7 @@ def _gemini(settings: Settings, usage_sink, enabled: bool) -> GeminiExplainer:
     return GeminiExplainer(
         settings.gemini_api_key, settings.gemini_model, enabled, usage_sink,
         settings.ai_input_cost_per_million_usd, settings.ai_output_cost_per_million_usd,
+        web_search=settings.assistant_web_search,
     )
 
 
