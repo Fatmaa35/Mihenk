@@ -82,13 +82,15 @@ class SupabaseAssistantMixin:
 
 
     def save_chat_message(self, user_id: str, session_id: str, role: str, content: str,
-                          books: list[dict] | None = None, access_token: str | None = None) -> dict:
+                          books: list[dict] | None = None, access_token: str | None = None,
+                          sources: list[dict] | None = None) -> dict:
         message_id = str(uuid4())
         rows = self._request(
             "POST", "/rest/v1/chat_messages", token=access_token,
             json_body={"id": message_id, "session_id": session_id, "user_id": user_id,
                        "role": role, "content": content, "books": books or [],
-                       "citations": [{"book_id": book.get("id"), "title": book.get("title"), "author": book.get("author")} for book in (books or [])]},
+                       "citations": [{"book_id": book.get("id"), "title": book.get("title"), "author": book.get("author")} for book in (books or [])],
+                       "sources": sources or []},
             extra_headers={"Prefer": "return=representation"},
         ).json()
         title = content.strip()[:60] if role == "user" else None

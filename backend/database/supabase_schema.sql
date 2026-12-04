@@ -248,6 +248,7 @@ create table public.chat_messages (
     role text not null check (role in ('user','assistant')),
     content text not null,
     books jsonb not null default '[]'::jsonb,
+    sources jsonb not null default '[]'::jsonb,
     created_at timestamptz not null default now()
 );
 

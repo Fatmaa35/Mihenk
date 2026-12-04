@@ -446,6 +446,7 @@ class AssistantStore(Protocol):
         content: str,
         books: list[dict] | None = None,
         access_token: str | None = None,
+        sources: list[dict] | None = None,
     ) -> dict: ...
     def update_chat_session(
         self,
