@@ -50,6 +50,7 @@ from app.schemas import (
     UserRoleUpdate,
     FeatureFlagUpsert,
     BookRatingUpsert,
+    BadgeCelebrationUpdate,
     BadgeShowcaseUpdate,
     BookCommentCreate,
     BookCommentPatch,

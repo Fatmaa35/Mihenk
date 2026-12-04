@@ -1,11 +1,11 @@
 import { useEffect, useRef, useState } from 'react'
 import { Share2, Sparkles, Star } from 'lucide-react'
-import { useGamification, useUpdateShowcase } from '../../shared/api/profile'
+import { useGamification, useMarkBadgesCelebrated, useUpdateShowcase } from '../../shared/api/profile'
 import type { Badge } from '../../shared/api/types'
 import { Button, useToast } from '../../shared/ui'
 import { renderNodeToPng, shareOrDownload, slugify } from '../share/shareImage'
 import { BadgeIcon, badgeTier } from './BadgeIcon'
-import { launchConfetti, newlyEarned, prefersReducedMotion, readSeen, writeSeen } from './celebration'
+import { launchConfetti, prefersReducedMotion, uncelebrated } from './celebration'
 import './badges.css'
 import './celebration.css'
 
@@ -37,6 +37,10 @@ function BadgeShareCard({ badge, name }: { badge: Badge; name: string }) {
 export function BadgeCelebration({ userId, displayName }: { userId: string; displayName: string }) {
   const gamification = useGamification()
   const showcase = useUpdateShowcase()
+  const celebrated = useMarkBadgesCelebrated()
+  const reported = useRef(new Set<string>())
+  const celebratedRef = useRef(celebrated.mutate)
+  celebratedRef.current = celebrated.mutate
   const { notify } = useToast()
   const [queue, setQueue] = useState<Badge[]>([])
   const [sharing, setSharing] = useState(false)
@@ -45,18 +49,21 @@ export function BadgeCelebration({ userId, displayName }: { userId: string; disp
   const shareRef = useRef<HTMLDivElement>(null)
   const current = queue[0] ?? null
 
-  // Yeni kazanılan rozetleri kuyruğa ekle (ilk açılışta mevcutları görülmüş say).
+  // Kutlanmamış rozetleri kuyruğa ekle. Hangi rozetin kutlandığını sunucu
+  // bilir: tarayıcıda tutulduğunda bu bileşen geç yüklenirse ilk okuma boş
+  // çıkıyor ve o anda kazanılmış rozet "görülmüş" sayılıp yutuluyordu.
   useEffect(() => {
     const badges = gamification.data?.badges
     if (!badges) return
-    const seen = readSeen(userId)
-    const earned = badges.filter((badge) => badge.earned).map((badge) => badge.code)
-    if (seen === null) { writeSeen(userId, earned); return }
-    const fresh = newlyEarned(badges, seen)
+    // Bildirilen rozetler bir daha gönderilmez. Mutasyon nesnesi her çizimde
+    // yeniden oluştuğu için bağımlılığa konulamaz; konulursa etki sürekli
+    // tetiklenir ve uç nokta istek sınırına kadar çağrılır.
+    const fresh = uncelebrated(badges).filter((badge) => !reported.current.has(badge.code))
     if (fresh.length === 0) return
-    writeSeen(userId, [...seen, ...fresh.map((badge) => badge.code)])
+    for (const badge of fresh) reported.current.add(badge.code)
     setQueue((previous) => [...previous, ...fresh.filter((badge) => !previous.some((item) => item.code === badge.code))])
-  }, [gamification.data, userId])
+    celebratedRef.current(fresh.map((badge) => badge.code))
+  }, [gamification.data])
 
   useEffect(() => {
     const dialog = dialogRef.current

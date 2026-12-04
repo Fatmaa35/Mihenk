@@ -337,6 +337,12 @@ class UserPreferencesUpsert(BaseModel):
     length_preference: Literal["short", "medium", "long", "any"] | None = None
 
 
+class BadgeCelebrationUpdate(BaseModel):
+    """Kutlaması gösterilen rozetler. İstemci kutlamayı kapatınca gönderir."""
+
+    badge_codes: list[str] = Field(default_factory=list, max_length=20)
+
+
 class BadgeShowcaseUpdate(BaseModel):
     badge_codes: list[str] = Field(default_factory=list, max_length=3)
 

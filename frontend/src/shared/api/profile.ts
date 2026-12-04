@@ -29,6 +29,18 @@ export function useUpdateShowcase() {
   })
 }
 
+/** Kutlaması gösterilen rozetleri sunucuya bildirir; aynı rozet bir daha kutlanmaz. */
+export function useMarkBadgesCelebrated() {
+  const client = useQueryClient()
+  return useMutation({
+    mutationFn: (badgeCodes: string[]) => api<void>('/me/gamification/celebrated', { method: 'POST', ...json({ badge_codes: badgeCodes }) }),
+    // Önbellek yerinde güncellenir. Sorguyu geçersiz kılmak yeniden çekime,
+    // o da kutlama etkisinin yeniden tetiklenmesine yol açıyordu.
+    onSuccess: (_data, badgeCodes) => client.setQueryData<GamificationDetails>(queryKeys.gamification, (current) =>
+      current ? { ...current, badges: current.badges.map((badge) => badgeCodes.includes(badge.code) ? { ...badge, celebrated: true } : badge) } : current),
+  })
+}
+
 export function useReadingSessions() {
   return useQuery({ queryKey: queryKeys.readingSessions, queryFn: () => api<ReadingSession[]>('/me/reading-sessions') })
 }

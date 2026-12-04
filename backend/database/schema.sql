@@ -318,6 +318,7 @@ CREATE TABLE IF NOT EXISTS user_badges (
     user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
     badge_code TEXT NOT NULL REFERENCES badge_definitions(code) ON DELETE CASCADE,
     earned_at TEXT NOT NULL,
+    celebrated_at TEXT,
     PRIMARY KEY(user_id,badge_code)
 );
 

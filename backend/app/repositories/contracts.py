@@ -219,6 +219,9 @@ class ReadingStore(Protocol):
     def gamification_summary(
         self, user_id: str, access_token: str | None = None
     ) -> dict: ...
+    def mark_badges_celebrated(
+        self, user_id: str, badge_codes: list[str], access_token: str | None = None,
+    ) -> None: ...
     def update_badge_showcase(
         self, user_id: str, badge_codes: list[str], access_token: str | None = None
     ) -> dict: ...

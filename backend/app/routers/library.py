@@ -270,6 +270,23 @@ def update_my_badge_showcase(
         raise HTTPException(status_code=400, detail=str(error)) from error
 
 
+@router.post("/me/gamification/celebrated", status_code=204)
+def mark_my_badges_celebrated(
+    payload: BadgeCelebrationUpdate, request: Request, response: Response,
+) -> Response:
+    """Kutlama gösterildi: aynı rozet bir daha kutlanmasın.
+
+    Bu bilgi sunucuda durduğu için kutlama tarayıcıya ya da cihaza bağlı
+    değil; kutlama bileşeni geç yüklense bile rozet kaybolmuyor.
+    """
+    session = current_session(request, response)
+    repository.mark_badges_celebrated(
+        session["user"]["id"], payload.badge_codes,
+        access_token=session["access_token"],
+    )
+    return Response(status_code=204)
+
+
 @router.get("/me/notifications")
 def my_notifications(request: Request, response: Response) -> list[dict]:
     session = current_session(request, response)

@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test'
-import { signUp } from './helpers'
+import { dismissCelebration, signUp } from './helpers'
 
 test('a personal (non-catalog) book accepts progress, favorite and removal', async ({ page }) => {
   await signUp(page)
@@ -9,6 +9,7 @@ test('a personal (non-catalog) book accepts progress, favorite and removal', asy
   expect(created.status()).toBe(201)
 
   await page.goto('/kitapligim')
+  await dismissCelebration(page)
   const row = page.locator('.library-row', { hasText: 'Kişisel Deneme Kitabı' })
   await expect(row).toContainText('10/300')
 

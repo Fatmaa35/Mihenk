@@ -77,12 +77,19 @@ class SQLiteBase:
                 "book_clubs": {"rules": "TEXT NOT NULL DEFAULT ''"},
                 "book_club_progress": {"daily_target_pages": "INTEGER NOT NULL DEFAULT 10"},
                 "book_club_discussions": {"chapter_title": "TEXT", "discussion_type": "TEXT NOT NULL DEFAULT 'discussion'", "parent_id": "TEXT"},
+                "user_badges": {"celebrated_at": "TEXT"},
             }
+            yeni_sutunlar = set()
             for table, fields in upgrades.items():
                 existing = {row["name"] for row in connection.execute(f"PRAGMA table_info({table})")}
                 for name, sql_type in fields.items():
                     if name not in existing:
                         connection.execute(f"ALTER TABLE {table} ADD COLUMN {name} {sql_type}")
+                        yeni_sutunlar.add((table, name))
+            if ("user_badges", "celebrated_at") in yeni_sutunlar:
+                # Sütun yeni eklendi: mevcut rozetler kutlanmış sayılır, yoksa
+                # herkes bir sonraki açılışta eski rozetleri için yığın kutlama görür.
+                connection.execute("UPDATE user_badges SET celebrated_at=earned_at")
             connection.execute(
                 "CREATE INDEX IF NOT EXISTS idx_book_club_discussions_parent ON book_club_discussions(parent_id)"
             )

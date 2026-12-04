@@ -1,30 +1,15 @@
 import type { Badge } from '../../shared/api/types'
 
 /**
- * Hangi rozetlerin kutlandığını tarayıcıda hatırlar. İlk açılışta mevcut rozetler "görülmüş" sayılır;
- * böylece kullanıcı eski rozetleri için toplu kutlama görmez, yalnızca bundan sonra kazandıklarını.
+ * Henüz kutlanmamış rozetler, kazanılma sırasına göre.
+ *
+ * Kutlanma bilgisi sunucuda tutulur. Daha önce tarayıcıda tutuluyordu ve
+ * kutlama bileşeni geç yüklendiğinde ilk okunan küme boş çıkıyor, o anda
+ * kazanılmış rozet "zaten görülmüş" sayılıp sessizce yutuluyordu.
  */
-const key = (userId: string) => `mihenk-seen-badges:${userId}`
-
-export function readSeen(userId: string): Set<string> | null {
-  try {
-    const raw = localStorage.getItem(key(userId))
-    if (raw === null) return null
-    const parsed: unknown = JSON.parse(raw)
-    return new Set(Array.isArray(parsed) ? parsed.filter((item): item is string => typeof item === 'string') : [])
-  } catch {
-    return null
-  }
-}
-
-export function writeSeen(userId: string, codes: Iterable<string>): void {
-  try { localStorage.setItem(key(userId), JSON.stringify([...new Set(codes)])) } catch { /* gizli pencere */ }
-}
-
-/** Görülmemiş yeni rozetler, kazanılma sırasına göre. */
-export function newlyEarned(badges: Badge[], seen: Set<string>): Badge[] {
+export function uncelebrated(badges: Badge[]): Badge[] {
   return badges
-    .filter((badge) => badge.earned && !seen.has(badge.code))
+    .filter((badge) => badge.earned && !badge.celebrated)
     .sort((a, b) => (a.earned_at ?? '').localeCompare(b.earned_at ?? ''))
 }
 

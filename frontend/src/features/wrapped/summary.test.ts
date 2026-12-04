@@ -32,7 +32,7 @@ const session = (date: string, hour: number, minutes = 20): ReadingSession => ({
 
 const badge = (code: string, earnedAt: string | null): Badge => ({
   code, name: code, description: '', icon: '', xp_reward: 10, progress: 1, goal: 1, progress_percent: 100,
-  earned: Boolean(earnedAt), earned_at: earnedAt, showcased: false,
+  earned: Boolean(earnedAt), earned_at: earnedAt, celebrated: true, showcased: false,
 })
 
 describe('buildWrapped', () => {

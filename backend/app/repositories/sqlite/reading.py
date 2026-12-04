@@ -225,10 +225,31 @@ class SQLiteReadingMixin:
                             (user_id, len(showcase), rule.code, now),
                         )
             earned_rows = [dict(row) for row in connection.execute(
-                "SELECT badge_code,earned_at FROM user_badges WHERE user_id=? ORDER BY earned_at", (user_id,)
+                "SELECT badge_code,earned_at,celebrated_at FROM user_badges WHERE user_id=? ORDER BY earned_at", (user_id,)
             )]
         return build_gamification_summary(stats, earned_rows, showcase)
 
+
+    def mark_badges_celebrated(self, user_id: str, badge_codes: list[str],
+                               access_token: str | None = None) -> None:
+        """Kutlaması gösterilen rozetleri işaretler.
+
+        Kutlanma bilgisi sunucuda durur. Tarayıcıda tutulduğunda kutlama
+        bileşeni geç yüklenen bir kullanıcı ilk rozetini hiç kutlanmadan
+        kaybedebiliyordu; ayrıca ikinci cihazda eski rozetler yeniden
+        kutlanıyordu.
+        """
+        kodlar = [kod for kod in dict.fromkeys(badge_codes) if kod]
+        if not kodlar:
+            return
+        now = datetime.now(timezone.utc).isoformat()
+        with self.connect() as connection:
+            placeholders = ",".join("?" for _ in kodlar)
+            connection.execute(
+                f"UPDATE user_badges SET celebrated_at=? WHERE user_id=? AND celebrated_at IS NULL"
+                f" AND badge_code IN ({placeholders})",
+                (now, user_id, *kodlar),
+            )
 
     def update_badge_showcase(self, user_id: str, badge_codes: list[str], access_token: str | None = None) -> dict:
         codes = list(dict.fromkeys(badge_codes))

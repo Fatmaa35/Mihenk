@@ -71,6 +71,9 @@ def build_gamification_summary(
     showcase_codes: list[str],
 ) -> dict[str, Any]:
     earned_dates = {row["badge_code"]: row.get("earned_at") for row in earned_rows}
+    # Kutlanma bilgisi sunucuda tutulur: tarayıcı belleğine bırakıldığında
+    # kutlama bileşeni geç yüklenirse yeni rozet "görülmüş" sayılıp yutuluyordu.
+    celebrated = {row["badge_code"] for row in earned_rows if row.get("celebrated_at")}
     earned_codes = set(earned_dates)
     xp = experience_points(stats, earned_codes)
     badges = []
@@ -87,6 +90,7 @@ def build_gamification_summary(
             "progress_percent": min(100, round(value / rule.goal * 100)),
             "earned": rule.code in earned_codes,
             "earned_at": earned_dates.get(rule.code),
+            "celebrated": rule.code in celebrated,
             "showcased": rule.code in showcase_codes,
         })
     return {
