@@ -111,7 +111,6 @@ def test_unreachable_provider_answers_from_catalog_instead_of_dead_end() -> None
     assert response.intent == "general"
     assert "Tutunamayanlar" in response.answer
     assert [book.title for book in response.books] == ["Tutunamayanlar"]
-<<<<<<< HEAD
 
 
 class KaynakliExplainer:
@@ -137,5 +136,3 @@ def test_answer_without_web_search_reports_no_sources() -> None:
     chatbot = BookChatbot(KataloglaOnerenRecommender(), FakeExplainer(), "unused")
     response = asyncio.run(chatbot.reply("Novella nedir?", PROFILE, DASHBOARD))
     assert response.sources == []
-=======
->>>>>>> origin/main

@@ -165,15 +165,10 @@ class BookChatbot:
         answer_method = getattr(self.explainer, "answer_book_question", None)
         if callable(answer_method):
             try:
-                return ChatResponse(
-                    intent="general",
-                    answer=await answer_method(
-                        message, profile=profile, history=history,
-                        active_view_context=active_view_context,
-                    ),
-                    suggestions=self.GENERAL_SUGGESTIONS,
+                answer = await answer_method(
+                    message, profile=profile, history=history,
+                    active_view_context=active_view_context,
                 )
-<<<<<<< HEAD
                 return ChatResponse(
                     intent="general", answer=answer,
                     # Kaynaklar yalnızca modelin gerçekten baktığı adreslerdir;
@@ -181,8 +176,6 @@ class BookChatbot:
                     sources=getattr(answer, "sources", []) or [],
                     suggestions=self.GENERAL_SUGGESTIONS,
                 )
-=======
->>>>>>> origin/main
             except GeminiUnavailable:
                 pass
         # Model susarsa soru boş dönmez: katalogda konuya en yakın kayıtlar
