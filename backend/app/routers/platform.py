@@ -2,6 +2,7 @@
 from fastapi import APIRouter
 from fastapi.responses import HTMLResponse, RedirectResponse
 from app.runtime import *  # noqa: F403 - explicit shared runtime boundary
+from app.services.common import schema_guard
 from app.services.common.spa_pages import SPA_ROUTES
 
 router = APIRouter()
@@ -82,6 +83,11 @@ def health() -> dict:
 
 @router.get("/ready")
 def ready() -> dict:
+    # Eksik göç, uygulamayı ayakta ama kullanılamaz bırakır: isteğin kendisi
+    # çalışır, veri çağrısı düşer. Bu yüzden hazır sayılmaz.
+    if eksik_sutunlar:
+        raise HTTPException(status_code=503,
+                            detail=schema_guard.hazir_olmama_sebebi(eksik_sutunlar))
     books = repository.list_books()
     if not books:
         raise HTTPException(status_code=503, detail="Katalog hazır değil.")

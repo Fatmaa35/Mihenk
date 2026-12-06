@@ -303,6 +303,23 @@ class Repository(SQLiteLiveRoomsMixin):
             "popularity_score": row["popularity_score"],
         }
 
+    def missing_columns(self, requirements: dict[str, list[str]]) -> dict[str, list[str]]:
+        """Beklenen sütunlardan tabloda bulunmayanları döndürür.
+
+        Eksik sütun, çalıştırılmamış bir göç demektir. Açılışta bakılır ki
+        sebep her istekte yeniden aranmasın.
+        """
+        eksik: dict[str, list[str]] = {}
+        with self.connect() as connection:
+            for table, columns in requirements.items():
+                mevcut = {row["name"] for row in connection.execute(f"PRAGMA table_info({table})")}
+                if not mevcut:
+                    continue  # Tablo yoksa bu denetimin konusu değil.
+                yok = [column for column in columns if column not in mevcut]
+                if yok:
+                    eksik[table] = yok
+        return eksik
+
     def list_books(self) -> list[dict]:
         with self.connect() as connection:
             return [self._book(row) for row in connection.execute("SELECT * FROM books ORDER BY title")]

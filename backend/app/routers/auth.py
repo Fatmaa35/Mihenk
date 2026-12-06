@@ -1,5 +1,9 @@
 """Feature-scoped HTTP routes extracted from the application composition root."""
 from fastapi import APIRouter
+import logging
+
+from app.services.reading.gamification import BADGE_RULES, level_for_xp
+
 from app.runtime import *  # noqa: F403 - explicit shared runtime boundary
 from app.supabase_repository import SupabaseRequestError
 from app.services.common.security import EmailSendGuard
@@ -115,18 +119,53 @@ def auth_me(request: Request, response: Response) -> dict:
     return public_account(current_session(request, response)["user"])
 
 
+#: Rozet özeti okunamadığında arayüzün beklediği en küçük geçerli şekil.
+#: Alanlar eksik gelirse kabuk çizim sırasında patlar, bu yüzden hepsi var.
+BOS_OYUNLASTIRMA = {
+    "xp": 0,
+    "level": level_for_xp(0),
+    "earned_count": 0,
+    "total_badges": len(BADGE_RULES),
+    "showcase": [],
+    "badges": [],
+    "stats": {},
+}
+
+
+def _isteğe_bagli(ad: str, yukle, varsayilan):
+    """İkincil bölümü yükler; düşerse uygulamayı kapatmak yerine boş bırakır.
+
+    Bootstrap uygulamanın açılış isteğidir: düşerse arayüz oturumu yok sayıp
+    kullanıcıyı giriş sayfasına geri atar. Eksik bir veritabanı sütunu yüzünden
+    rozet özeti okunamadığında bütün uygulamanın kullanılamaz hâle gelmesi
+    bundan oldu. Kabuğun çizilmesi için şart olmayan bölümler artık kendi
+    başlarına düşer.
+    """
+    try:
+        return yukle()
+    except Exception:
+        logging.getLogger(__name__).warning("bootstrap_section_failed section=%s", ad, exc_info=True)
+        return varsayilan
+
+
 @router.get("/me/bootstrap")
 def bootstrap_me(request: Request, response: Response) -> dict:
     """Resolve auth once and return only the data required to paint the app shell."""
     session = current_session(request, response)
     user_id, token = session["user"]["id"], session["access_token"]
-    return {
+    # Kimlik, profil ve tercihler olmadan kabuk çizilemez: onlar düşerse istek
+    # de düşer. Rozetler ve bildirimler ikincildir.
+    gorev = {
         "user": public_account(session["user"]),
         "profile": repository.user_profile(user_id, token),
         "preferences": repository.user_preferences(user_id, token),
-        "gamification": repository.gamification_summary(user_id, token),
-        "notifications": repository.list_notifications(user_id, token),
+        "gamification": _isteğe_bagli(
+            "gamification", lambda: repository.gamification_summary(user_id, token),
+            BOS_OYUNLASTIRMA),
+        "notifications": _isteğe_bagli(
+            "notifications", lambda: repository.list_notifications(user_id, token), []),
     }
+    return gorev
 
 
 @router.delete("/me/account", status_code=204)

@@ -6,6 +6,7 @@ import re
 from pathlib import Path
 from typing import Any
 
+from app.repositories.supabase.base import SupabaseRequestError
 from app.services.catalog.catalog_quality import enrich_book_record, normalize_isbn
 
 class SupabaseCatalogMixin:
@@ -123,6 +124,23 @@ class SupabaseCatalogMixin:
     # girmiyor, detay sayfasında "bulunamadı" veriyordu. Sayfalayarak okuyoruz.
     PAGE_SIZE = 1000
     MAX_PAGES = 50
+
+    def missing_columns(self, requirements: dict[str, list[str]]) -> dict[str, list[str]]:
+        """Her sütunu tek tek sorarak eksik olanları bulur.
+
+        PostgREST bilinmeyen bir sütun istendiğinde isteği reddeder. Sütunlar
+        birlikte sorulursa hangisinin eksik olduğu anlaşılmaz, bu yüzden teker
+        teker sorulur. `limit=0` satır getirmez; denetim veriye dokunmaz.
+        """
+        eksik: dict[str, list[str]] = {}
+        for table, columns in requirements.items():
+            for column in columns:
+                try:
+                    self._request("GET", f"/rest/v1/{table}", admin=True,
+                                  params={"select": column, "limit": "0"})
+                except SupabaseRequestError:
+                    eksik.setdefault(table, []).append(column)
+        return eksik
 
     def list_books(self) -> list[dict]:
         rows: list[dict] = []
