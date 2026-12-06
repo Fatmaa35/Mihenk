@@ -55,6 +55,25 @@ npx --yes supabase@latest test db --linked
 `backend/supabase/config.toml` yeni tabloları otomatik Data API'ye açmaz. Her migration aynı dosyada RLS,
 policy ve ihtiyaç duyulan açık `GRANT` ifadelerini içermelidir.
 
+## Veritabanı göçleri
+
+Göçler `backend/supabase/migrations/` altındadır ve `main`'e itişte
+`migrate` iş akışıyla kendiliğinden uygulanır. Yalnızca daha önce
+uygulanmamış dosyalar çalışır; iş önce ne uygulayacağını yazdırır.
+
+İş akışı üç depo sırrı ister: `SUPABASE_ACCESS_TOKEN`,
+`SUPABASE_PROJECT_REF`, `SUPABASE_DB_PASSWORD`.
+
+Yeni bir göç yazarken iki kural: dosya bu klasöre konur (artık elle
+çalıştırılan `backend/database/*.sql` dosyalarına yeni ekleme yapılmaz) ve
+içerik tekrar çalıştırılabilir olur (`if not exists`, `create or replace`).
+Sütun ekleyen bir göç uygulanmadan kod canlıya çıkarsa açılıştaki sütun
+denetimi sebebi günlüğe yazar ve `/ready` hazır değil der.
+
+Göç işi, imaj derlemesinden hızlı biter; sütun, yeni kod canlıya çıkmadan
+açılmış olur. Sıralamanın garanti olması gerekiyorsa göç işi beklenip
+dağıtım elle tetiklenir.
+
 ## Secret rotasyonu
 
 Sohbet, log veya yanlışlıkla kaynak kontrolüne giren her secret sızmış kabul edilir. Supabase secret
