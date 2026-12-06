@@ -33,11 +33,25 @@ def test_every_expected_column_exists_in_the_local_schema() -> None:
     assert eksik == [], [item.column for item in eksik]
 
 
-def test_readiness_explains_which_migration_is_missing() -> None:
+def test_readiness_stays_green_when_a_migration_is_missing(monkeypatch) -> None:
+    """Sağlık kontrolü bu yola bakıyor: 503 dönmek uygulamayı hiç açmıyordu.
+
+    Eksik göç uygulamayı kullanılamaz yapmaz - bootstrap eksik bölümü boş
+    geçer - ama 503 dönen bir hazırlık yolu barındırma sağlayıcısına
+    "bu sürümü yayına alma" der ve site tamamen kapanır.
+    """
+    from app.routers import platform
+
     beklenti = schema_guard.SutunBeklentisi("user_badges", "celebrated_at",
                                             "supabase_badge_celebration.sql")
-    sebep = schema_guard.hazir_olmama_sebebi([beklenti])
-    assert "supabase_badge_celebration.sql" in sebep
+    monkeypatch.setattr(platform, "eksik_sutunlar", [beklenti])
+    yanit = client.get("/ready")
+    assert yanit.status_code == 200
+    assert yanit.json()["missing_migrations"] == ["supabase_badge_celebration.sql"]
+
+
+def test_readiness_reports_nothing_when_every_migration_is_applied() -> None:
+    assert "missing_migrations" not in client.get("/ready").json()
 
 
 def test_bootstrap_survives_a_failing_badge_summary(monkeypatch) -> None:
