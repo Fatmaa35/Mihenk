@@ -50,18 +50,23 @@ jobs:
         env:
           SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
           SUPABASE_DB_PASSWORD: ${{ secrets.SUPABASE_DB_PASSWORD }}
-        run: supabase migration list --linked
+        run: supabase migration list --remote
 
+      # --include-all: iki eski göçün zaman damgası, uzakta en son uygulanmış
+      # göçten önce geliyor. CLI böyle bir durumda sıra dışı uygulamayı
+      # kendiliğinden yapmaz ve bu bayrağı ister. İkisi de tekrar
+      # çalıştırılabilir, yani uygulanmış olsalar bile zarar vermezler.
+      #
       # Önce ne yapılacağı yazdırılır. Beklenmedik bir dosya görünürse kayıtta
       # durur; göç uygulandıktan sonra aramak geç olur.
       - name: Uygulanacakları göster
         env:
           SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
           SUPABASE_DB_PASSWORD: ${{ secrets.SUPABASE_DB_PASSWORD }}
-        run: supabase db push --linked --dry-run
+        run: supabase db push --remote --include-all --dry-run
 
       - name: Göçleri uygula
         env:
           SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
           SUPABASE_DB_PASSWORD: ${{ secrets.SUPABASE_DB_PASSWORD }}
-        run: supabase db push --linked
+        run: supabase db push --remote --include-all
