@@ -7,6 +7,12 @@ bekleyen her çağrı noktası değişmeden çalışır; kaynaklar yanında geze
 """
 from urllib.parse import urlsplit
 
+#: Kaynak adresleri modelin çıktısından gelir, yani güvenilmez girdidir ve
+#: arayüzde tıklanabilir bağlantı olarak çizilir. javascript: ya da data: bir
+#: adres, kullanıcı tıkladığında sayfanın kendi kökeninde kod çalıştırabilir.
+#: Bu yüzden yalnızca gezilebilir iki şemaya izin verilir.
+IZINLI_SEMALAR = ("http", "https")
+
 
 class AssistantAnswer(str):
     __slots__ = ("sources",)
@@ -33,8 +39,14 @@ def kaynaklari_cikar(response) -> list[dict]:
             url = (getattr(web, "uri", "") or "").strip()
             if not url or url in gorulen:
                 continue
+            try:
+                parcalar = urlsplit(url)
+            except ValueError:
+                continue
+            if parcalar.scheme.lower() not in IZINLI_SEMALAR or not parcalar.hostname:
+                continue
             gorulen.add(url)
-            domain = (getattr(web, "domain", "") or urlsplit(url).hostname or "").strip()
+            domain = (getattr(web, "domain", "") or parcalar.hostname or "").strip()
             kaynaklar.append({
                 "title": (getattr(web, "title", "") or domain or url).strip(),
                 "url": url,

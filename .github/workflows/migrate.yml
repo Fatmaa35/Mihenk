@@ -21,6 +21,12 @@ concurrency:
   group: supabase-migrate
   cancel-in-progress: false
 
+
+# Bu iş deponun içeriğini okumaktan fazlasını yapmıyor; belirteç de
+# fazlasını taşımasın. Varsayılan izinler depo ayarına göre yazma
+# yetkisi içerebiliyor.
+permissions:
+  contents: read
 jobs:
   push:
     runs-on: ubuntu-latest
