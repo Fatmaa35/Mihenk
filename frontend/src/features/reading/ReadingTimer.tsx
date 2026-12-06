@@ -1,5 +1,6 @@
 import React, { useEffect, useRef, useState } from 'react'
 import { api } from '../../shared/api/api'
+import { AMBIENT_THEMES, type ThemeId, ortamiBaslat } from './ambience'
 
 interface ReadingTimerProps {
   activeBook: {
@@ -12,27 +13,6 @@ interface ReadingTimerProps {
   } | null
   onSessionSaved: () => void
 }
-
-type ThemeId = 'cozy' | 'rain' | 'library' | 'forest' | 'minimal' | 'sunny' | 'sea-sunset' | 'cove' | 'moon-sea'
-type SoundProfile = 'room' | 'rain' | 'library' | 'forest' | 'silent' | 'morning' | 'ocean'
-
-const AMBIENT_THEMES: Array<{
-  id: ThemeId
-  label: string
-  icon: string
-  image?: string
-  sound: SoundProfile
-}> = [
-  { id: 'cozy', label: 'Rahat çalışma odası', icon: '🪴', image: '/static/themes/cozy-study.webp', sound: 'room' },
-  { id: 'rain', label: 'Yağmurlu pencere', icon: '🌧️', image: '/static/themes/rainy-window.webp', sound: 'rain' },
-  { id: 'library', label: 'Sessiz kütüphane', icon: '📚', image: '/static/themes/quiet-library.webp', sound: 'library' },
-  { id: 'forest', label: 'Doğa ve orman', icon: '🌲', image: '/static/themes/forest-retreat.webp', sound: 'forest' },
-  { id: 'minimal', label: 'Minimal koyu', icon: '◐', sound: 'silent' },
-  { id: 'sunny', label: 'Güneşli masa', icon: '☀️', image: '/static/themes/sunny-desk.webp', sound: 'morning' },
-  { id: 'sea-sunset', label: 'Gün batımı sahili', icon: '🌅', image: '/static/themes/sea-sunset.webp', sound: 'ocean' },
-  { id: 'cove', label: 'Turkuaz koy', icon: '🏝️', image: '/static/themes/turquoise-cove.webp', sound: 'ocean' },
-  { id: 'moon-sea', label: 'Ay ışıklı deniz', icon: '🌙', image: '/static/themes/moonlit-sea.webp', sound: 'ocean' }
-]
 
 export function ReadingTimer({ activeBook, onSessionSaved }: ReadingTimerProps) {
   const timerRef = useRef<HTMLDivElement | null>(null)
@@ -78,59 +58,10 @@ export function ReadingTimer({ activeBook, onSessionSaved }: ReadingTimerProps) 
     audioCleanupRef.current?.()
     audioCleanupRef.current = null
     if (!ambientSound || theme.sound === 'silent') return
-
-    const AudioContextClass = window.AudioContext
-      || (window as typeof window & { webkitAudioContext?: typeof AudioContext }).webkitAudioContext
-    if (!AudioContextClass) return
-
-    const context = new AudioContextClass()
-    const sampleRate = context.sampleRate
-    const buffer = context.createBuffer(1, sampleRate * 3, sampleRate)
-    const samples = buffer.getChannelData(0)
-    let last = 0
-    for (let index = 0; index < samples.length; index += 1) {
-      const white = Math.random() * 2 - 1
-      last = theme.sound === 'rain' ? white : (last + 0.025 * white) / 1.025
-      samples[index] = last
-    }
-
-    const source = context.createBufferSource()
-    const filter = context.createBiquadFilter()
-    const gain = context.createGain()
-    const profiles: Record<Exclude<SoundProfile, 'silent'>, { type: BiquadFilterType; frequency: number; volume: number; modulation?: number }> = {
-      rain: { type: 'bandpass', frequency: 2600, volume: 0.115 },
-      forest: { type: 'lowpass', frequency: 950, volume: 0.075 },
-      library: { type: 'lowpass', frequency: 380, volume: 0.035 },
-      room: { type: 'lowpass', frequency: 720, volume: 0.048 },
-      morning: { type: 'lowpass', frequency: 1100, volume: 0.042 },
-      ocean: { type: 'lowpass', frequency: 680, volume: 0.075, modulation: 0.032 }
-    }
-    const profile = profiles[theme.sound as Exclude<SoundProfile, 'silent'>]
-    source.buffer = buffer
-    source.loop = true
-    filter.type = profile.type
-    filter.frequency.value = profile.frequency
-    gain.gain.value = profile.volume
-    source.connect(filter).connect(gain).connect(context.destination)
-    const waveOscillator = profile.modulation ? context.createOscillator() : null
-    const waveDepth = profile.modulation ? context.createGain() : null
-    if (waveOscillator && waveDepth && profile.modulation) {
-      waveOscillator.type = 'sine'
-      waveOscillator.frequency.value = 0.11
-      waveDepth.gain.value = profile.modulation
-      waveOscillator.connect(waveDepth).connect(gain.gain)
-      waveOscillator.start()
-    }
-    source.start()
-    void context.resume()
-
-    const cleanup = () => {
-      try { waveOscillator?.stop() } catch { /* already stopped */ }
-      try { source.stop() } catch { /* already stopped */ }
-      void context.close()
-    }
-    audioCleanupRef.current = cleanup
-    return cleanup
+    const ortam = ortamiBaslat(theme.sound)
+    if (!ortam) return
+    audioCleanupRef.current = ortam.stop
+    return ortam.stop
   }, [ambientSound, theme.sound])
 
   useEffect(() => {

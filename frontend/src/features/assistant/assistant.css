@@ -36,6 +36,26 @@
   animation: assistant-in .2s var(--ease);
 }
 .assistant[hidden] { display: none; }
+
+/* Kullanıcı pencereyi taşıdığında sağ kenara yapışması kalkar: yüksekliği
+   sabitlenir, yoksa üst kenara yaklaştıkça uzayıp ekranı kaplar. */
+.assistant--tasinmis {
+  right: auto;
+  bottom: auto;
+  height: min(640px, calc(100vh - 32px));
+  animation: none;
+}
+.assistant__head { cursor: grab; touch-action: none; }
+.assistant__head:active { cursor: grabbing; }
+.assistant__head:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
+/* Başlıktaki düğme ve listeler taşımaya karışmaz. */
+.assistant__head button, .assistant__head select { cursor: pointer; touch-action: auto; }
+
+@media (max-width: 760px) {
+  /* Dar ekranda pencere tam ekran; taşıma kapalı, imleç de değişmemeli. */
+  .assistant--tasinmis { inset: 0; height: auto; }
+  .assistant__head { cursor: default; }
+}
 @keyframes assistant-in { from { opacity: 0; transform: translateX(16px); } }
 
 .assistant__head { display: flex; align-items: flex-start; justify-content: space-between; gap: var(--space-2); padding: var(--space-4) var(--space-3) var(--space-3) var(--space-5); border-bottom: var(--border-soft); }
