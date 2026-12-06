@@ -73,6 +73,7 @@ from app.services.ai.gemini import GeminiExplainer, GeminiUnavailable
 from app.services.ai.llm_factory import create_explainer
 from app.services.ai.llm_profiles import ASSISTANT_PROFILE, MATCHER_PROFILE
 from app.services.recommendations.recommendation_evaluation import run_evaluation
+from app.services.common import schema_guard
 from app.services.common.security import SecurityMiddleware
 from app.services.common.observability import ObservabilityMiddleware, metrics, recent_events
 from app.services.pricing.live_lookup import MANUAL_FRESH_FOR, LiveLookupBusy, idle_snapshot, live_lookups
@@ -106,6 +107,13 @@ app.add_middleware(ObservabilityMiddleware)
 repository = create_repository(settings)
 app.state.application_event_sink = repository.application_event
 repository.seed_books(ROOT / "data" / "books.json")
+
+# Göçü yapılmamış sütunlar açılışta bulunur. Eksikse sebep günlüğe yazılır ve
+# /ready hazır değil der; aksi hâlde her istek anlamsız bir 502 ile düşer ve
+# sebebi aramak gerekir.
+eksik_sutunlar = schema_guard.eksik_sutunlari_bul(
+    repository, sqlite=settings.data_backend != "supabase")
+schema_guard.eksikleri_bildir(eksik_sutunlar)
 
 
 def record_ai_usage(event: dict) -> None:
