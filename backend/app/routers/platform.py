@@ -83,14 +83,16 @@ def health() -> dict:
 
 @router.get("/ready")
 def ready() -> dict:
-    # Eksik göç, uygulamayı ayakta ama kullanılamaz bırakır: isteğin kendisi
-    # çalışır, veri çağrısı düşer. Bu yüzden hazır sayılmaz.
-    if eksik_sutunlar:
-        raise HTTPException(status_code=503,
-                            detail=schema_guard.hazir_olmama_sebebi(eksik_sutunlar))
     books = repository.list_books()
     if not books:
         raise HTTPException(status_code=503, detail="Katalog hazır değil.")
+    # Eksik göç burada 503 vermez. Barındırma sağlayıcısı bu yolu sağlık
+    # kontrolü olarak kullanıyor: 503 dönmek uygulamayı hiç ayağa kaldırmıyor,
+    # yani bir sütunu eksik olan kurulum tamamen kapanıyordu. Sebebi görünür
+    # kılmak yetiyor, kapatmak değil; bootstrap zaten eksik bölümü boş geçiyor.
+    rapor: dict = {"status": "ready"}
+    if eksik_sutunlar:
+        rapor["missing_migrations"] = sorted({item.migration for item in eksik_sutunlar})
     if settings.app_environment == "production":
-        return {"status": "ready"}
-    return {"status": "ready", "catalog_books": len(books), "backend": settings.data_backend}
+        return rapor
+    return {**rapor, "catalog_books": len(books), "backend": settings.data_backend}
