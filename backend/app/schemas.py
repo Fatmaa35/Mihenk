@@ -1,6 +1,7 @@
 from typing import Literal
 from uuid import uuid4
 from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
+from urllib.parse import urlsplit
 
 from pydantic import BaseModel, Field, model_validator, field_validator
 from app.services.common.plain_text import clean_comment
@@ -107,6 +108,22 @@ class ChatSource(BaseModel):
     title: str
     url: str
     domain: str | None = None
+
+    @field_validator("url")
+    @classmethod
+    def _gezilebilir_adres(cls, value: str) -> str:
+        """Yalnızca http(s) adresleri geçer.
+
+        Bu alan arayüzde tıklanabilir bağlantı olarak çiziliyor ve değeri
+        modelin çıktısından geliyor. javascript: ya da data: bir adres,
+        kullanıcı tıkladığında sayfanın kendi kökeninde kod çalıştırabilirdi.
+        Doğrulama şemada da duruyor çünkü veritabanındaki eski kayıtlar
+        çıkarma adımını atlayıp doğrudan buradan geçiyor.
+        """
+        parcalar = urlsplit(value.strip())
+        if parcalar.scheme.lower() not in {"http", "https"} or not parcalar.hostname:
+            raise ValueError("Kaynak adresi http veya https olmalı.")
+        return value.strip()
 
 
 class ChatAction(BaseModel):

@@ -5,10 +5,28 @@ import {
   useChatMessages, useChatSessions, useDeleteChatSession, useExecuteChatAction, useSendChat,
 } from '../../shared/api/assistant'
 import { useBootstrap } from '../../shared/api/queries'
-import type { ChatAction, ChatBook, ChatMessage } from '../../shared/api/types'
+import type { ChatAction, ChatBook, ChatMessage, ChatSource } from '../../shared/api/types'
 import { Button, Dialog, IconButton, useToast } from '../../shared/ui'
 import { activeViewFor } from '../../spa/routes'
 import { konumuOku, konumuSinirla, konumuYaz, tasinabilirMi, type Konum } from './panelPosition'
+
+/**
+ * Yalnızca gezilebilir kaynakları gösterir.
+ *
+ * Kaynak adresleri modelin çıktısından geliyor ve burada tıklanabilir
+ * bağlantı olarak çiziliyor. Sunucu tarafı da süzüyor, ama geçmiş
+ * konuşmalardaki eski kayıtlar o süzgeçten önce yazılmış olabilir:
+ * javascript: bir adres tıklandığında sayfanın kendi kökeninde çalışırdı.
+ */
+function gezilebilirKaynaklar(sources?: ChatSource[]): ChatSource[] {
+  return (sources ?? []).filter((source) => {
+    try {
+      return ['http:', 'https:'].includes(new URL(source.url).protocol)
+    } catch {
+      return false
+    }
+  })
+}
 import { BookDetailDialog } from '../catalog/BookDetailDialog'
 
 const GREETING: ChatMessage = {
@@ -32,11 +50,11 @@ function Message({ message, onOpenBook }: { message: ChatMessage; onOpenBook: (i
           ))}
         </ul>
       )}
-      {!!message.sources?.length && (
+      {!!gezilebilirKaynaklar(message.sources).length && (
         <div className="chat-message__sources">
           <p className="chat-message__sources-title">Yararlandığı kaynaklar</p>
           <ol>
-            {message.sources.map((source) => (
+            {gezilebilirKaynaklar(message.sources).map((source) => (
               <li key={source.url}>
                 <a href={source.url} target="_blank" rel="noreferrer noopener">
                   {source.title}

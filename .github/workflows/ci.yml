@@ -7,6 +7,12 @@ defaults:
   run:
     working-directory: backend
 
+
+# Bu iş deponun içeriğini okumaktan fazlasını yapmıyor; belirteç de
+# fazlasını taşımasın. Varsayılan izinler depo ayarına göre yazma
+# yetkisi içerebiliyor.
+permissions:
+  contents: read
 jobs:
   test:
     runs-on: ubuntu-latest
