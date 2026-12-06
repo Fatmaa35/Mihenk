@@ -54,6 +54,13 @@ grant select, insert on public.beta_feedback to authenticated;
 grant all on public.product_events, public.beta_feedback to service_role;
 grant usage, select on sequence public.product_events_id_seq to service_role;
 
+-- PostgreSQL'de "create policy if not exists" yok. Bu göç elle
+-- çalıştırılmış olabilir; önce düşürülüp yeniden kurulması, iki durumda da
+-- aynı sonucu veriyor ve göçü tekrar çalıştırılabilir yapıyor.
+drop policy if exists beta_feedback_own_select on public.beta_feedback;
+drop policy if exists beta_feedback_own_insert on public.beta_feedback;
+drop policy if exists product_events_backend_only on public.product_events;
+
 create policy beta_feedback_own_select on public.beta_feedback
   for select to authenticated
   using ((select auth.uid()) = user_id);

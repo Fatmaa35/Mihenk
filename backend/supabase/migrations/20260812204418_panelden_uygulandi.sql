@@ -1,0 +1,10 @@
+-- Panelden uygulanmış göçün kaydı.
+--
+-- Bu sürüm üretim veritabanında uygulanmış olarak kayıtlı ama yerel
+-- klasörde karşılığı yoktu: CLI akışı kurulmadan önce doğrudan Supabase SQL
+-- Editor'dan çalıştırılmış. Yerelde karşılığı olmayan uzak kayıt, CLI'ın
+-- "Remote migration versions not found in local migrations directory"
+-- hatasıyla her göçü reddetmesine yol açıyordu.
+--
+-- Dosya bilerek boş: şemayı değiştirmez, yalnızca defteri hizalar. Uygulanan
+-- gerçek SQL'in içeriği backend/database/ altındaki dosyalardadır.
