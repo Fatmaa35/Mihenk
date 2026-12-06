@@ -8,6 +8,7 @@ import { useBootstrap } from '../../shared/api/queries'
 import type { ChatAction, ChatBook, ChatMessage } from '../../shared/api/types'
 import { Button, Dialog, IconButton, useToast } from '../../shared/ui'
 import { activeViewFor } from '../../spa/routes'
+import { konumuOku, konumuSinirla, konumuYaz, tasinabilirMi, type Konum } from './panelPosition'
 import { BookDetailDialog } from '../catalog/BookDetailDialog'
 
 const GREETING: ChatMessage = {
@@ -140,10 +141,106 @@ export function AssistantPanel({ open, onClose }: { open: boolean; onClose: () =
 
   const shown = messages.length ? messages : [GREETING]
 
+  // Pencereyi kullanıcı taşıyabilir. Konum yoksa varsayılan köşede durur.
+  const panelRef = useRef<HTMLElement | null>(null)
+  const [konum, setKonum] = useState<Konum | null>(() => konumuOku())
+  const surukleme = useRef<{ dx: number; dy: number } | null>(null)
+
+  // Ekran küçülünce pencere dışarıda kalabilir; başlığı tutulamazsa geri
+  // getirilemez. Her yeniden boyutlandırmada içeri çekilir.
+  useEffect(() => {
+    if (!konum) return
+    const duzelt = () => {
+      const kutu = panelRef.current?.getBoundingClientRect()
+      if (!kutu) return
+      setKonum((mevcut) => {
+        if (!mevcut) return mevcut
+        const yeni = konumuSinirla(mevcut, { width: kutu.width, height: kutu.height },
+                                   { width: window.innerWidth, height: window.innerHeight })
+        return yeni.x === mevcut.x && yeni.y === mevcut.y ? mevcut : yeni
+      })
+    }
+    duzelt()
+    window.addEventListener('resize', duzelt)
+    return () => window.removeEventListener('resize', duzelt)
+  }, [konum, open])
+
+  useEffect(() => { konumuYaz(konum) }, [konum])
+
+  const tutamakBasla = (event: React.PointerEvent<HTMLElement>) => {
+    if (!tasinabilirMi()) return
+    // Başlıktaki düğme ve açılır listeye basınca taşıma başlamamalı.
+    if ((event.target as HTMLElement).closest('button, select, a, input')) return
+    const kutu = panelRef.current?.getBoundingClientRect()
+    if (!kutu) return
+    surukleme.current = { dx: event.clientX - kutu.left, dy: event.clientY - kutu.top }
+    event.currentTarget.setPointerCapture(event.pointerId)
+  }
+
+  const tutamakTasi = (event: React.PointerEvent<HTMLElement>) => {
+    const tut = surukleme.current
+    const kutu = panelRef.current?.getBoundingClientRect()
+    if (!tut || !kutu) return
+    event.preventDefault()
+    setKonum(konumuSinirla(
+      { x: event.clientX - tut.dx, y: event.clientY - tut.dy },
+      { width: kutu.width, height: kutu.height },
+      { width: window.innerWidth, height: window.innerHeight },
+    ))
+  }
+
+  const tutamakBitir = (event: React.PointerEvent<HTMLElement>) => {
+    surukleme.current = null
+    if (event.currentTarget.hasPointerCapture(event.pointerId)) {
+      event.currentTarget.releasePointerCapture(event.pointerId)
+    }
+  }
+
+  // Klavyeyle de taşınabilir: yön tuşları kaydırır, Escape varsayılana döner.
+  const tutamakTus = (event: React.KeyboardEvent<HTMLElement>) => {
+    if (!tasinabilirMi()) return
+    const adim = event.shiftKey ? 32 : 8
+    const yonler: Record<string, Konum> = {
+      ArrowLeft: { x: -adim, y: 0 }, ArrowRight: { x: adim, y: 0 },
+      ArrowUp: { x: 0, y: -adim }, ArrowDown: { x: 0, y: adim },
+    }
+    if (event.key === 'Escape' && konum) { event.preventDefault(); setKonum(null); return }
+    const yon = yonler[event.key]
+    if (!yon) return
+    const kutu = panelRef.current?.getBoundingClientRect()
+    if (!kutu) return
+    event.preventDefault()
+    const simdiki = konum ?? { x: kutu.left, y: kutu.top }
+    setKonum(konumuSinirla(
+      { x: simdiki.x + yon.x, y: simdiki.y + yon.y },
+      { width: kutu.width, height: kutu.height },
+      { width: window.innerWidth, height: window.innerHeight },
+    ))
+  }
+
   return (
     <>
-      <aside id="assistant-panel" className={`assistant${open ? ' is-open' : ''}`} aria-label="Kitap asistanı" hidden={!open}>
-        <header className="assistant__head">
+      <aside
+        id="assistant-panel"
+        ref={panelRef}
+        className={`assistant${open ? ' is-open' : ''}${konum ? ' assistant--tasinmis' : ''}`}
+        style={konum ? { left: konum.x, top: konum.y } : undefined}
+        aria-label="Kitap asistanı"
+        hidden={!open}
+      >
+        <header
+          className="assistant__head"
+          onPointerDown={tutamakBasla}
+          onPointerMove={tutamakTasi}
+          onPointerUp={tutamakBitir}
+          onPointerCancel={tutamakBitir}
+          onDoubleClick={() => setKonum(null)}
+          onKeyDown={tutamakTus}
+          tabIndex={0}
+          role="group"
+          aria-label="Asistan penceresi. Sürükleyerek ya da yön tuşlarıyla taşıyabilirsin; çift tıklama köşeye geri alır."
+          title="Sürükleyerek taşı · çift tıkla köşeye al"
+        >
           <div>
             <h2>Kitap asistanı</h2>
             <label className="visually-hidden" htmlFor="assistant-session">Konuşma</label>

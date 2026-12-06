@@ -228,6 +228,49 @@
 .focus-theme-minimal .focus-theme-backdrop {
   background: radial-gradient(circle at 50% 38%, #23334d 0, #121b2c 42%, #070b13 100%);
 }
+
+/* Fotoğrafı olmayan ders sahneleri. Çizim yerine ışık kurgusu: her biri
+   ortamın saatini ve sıcaklığını taşısın yeter, sahnenin kendisini ses
+   anlatıyor. Böylece ek görsel indirilmiyor, paket büyümüyor. */
+.focus-theme-study-hall .focus-theme-backdrop {
+  background:
+    radial-gradient(ellipse 60% 42% at 50% 30%, rgba(255, 214, 148, .28) 0, transparent 70%),
+    linear-gradient(185deg, #2a2317 0, #1b1912 46%, #100f0c 100%);
+}
+.focus-theme-study-hall::after {
+  background: linear-gradient(180deg, rgba(20, 16, 8, .42), rgba(20, 16, 8, .14) 44%, rgba(12, 10, 6, .66));
+}
+.focus-theme-cafe .focus-theme-backdrop {
+  background:
+    radial-gradient(circle at 72% 26%, rgba(255, 176, 102, .3) 0, transparent 58%),
+    linear-gradient(170deg, #3a2419 0, #241710 52%, #140d09 100%);
+}
+.focus-theme-cafe::after {
+  background: linear-gradient(180deg, rgba(28, 16, 8, .44), rgba(28, 16, 8, .12) 44%, rgba(16, 9, 5, .68));
+}
+.focus-theme-night-desk .focus-theme-backdrop {
+  background:
+    radial-gradient(ellipse 46% 34% at 50% 68%, rgba(255, 198, 120, .22) 0, transparent 72%),
+    linear-gradient(200deg, #0e1424 0, #0a0e1a 54%, #05070d 100%);
+}
+.focus-theme-night-desk::after {
+  background: linear-gradient(180deg, rgba(4, 7, 14, .5), rgba(4, 7, 14, .16) 46%, rgba(2, 4, 9, .72));
+}
+.focus-theme-train .focus-theme-backdrop {
+  background:
+    linear-gradient(95deg, rgba(190, 220, 255, .13) 0 1.5%, transparent 1.5% 9%) 0 0 / 150px 100%,
+    linear-gradient(95deg, rgba(120, 160, 210, .09) 0 3%, transparent 3% 20%) 0 0 / 420px 100%,
+    radial-gradient(ellipse 70% 50% at 50% 74%, rgba(126, 168, 214, .22) 0, transparent 70%),
+    linear-gradient(190deg, #16202e 0, #101722 50%, #080c12 100%);
+  animation: focus-theme-fade .55s ease both, focus-train-pass 2.4s linear infinite;
+}
+.focus-theme-train::after {
+  background: linear-gradient(180deg, rgba(6, 10, 16, .46), rgba(6, 10, 16, .14) 44%, rgba(4, 6, 10, .68));
+}
+@keyframes focus-train-pass {
+  from { background-position: 0 0, 0 0, 50% 74%, 50% 50%; }
+  to { background-position: -150px 0, -420px 0, 50% 74%, 50% 50%; }
+}
 .focus-theme-content {
   display: flex;
   flex: 1;
@@ -1390,7 +1433,8 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .focus-theme-backdrop { animation: none; }
+  .focus-theme-backdrop,
+  .focus-theme-train .focus-theme-backdrop { animation: none; }
 }
 
 /* ==========================================================================
