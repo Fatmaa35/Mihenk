@@ -73,7 +73,7 @@ from app.services.ai.gemini import GeminiExplainer, GeminiUnavailable
 from app.services.ai.llm_factory import create_explainer
 from app.services.ai.llm_profiles import ASSISTANT_PROFILE, MATCHER_PROFILE
 from app.services.recommendations.recommendation_evaluation import run_evaluation
-from app.services.common import schema_guard
+from app.services.common import schema_guard, security_events
 from app.services.common.security import SecurityMiddleware
 from app.services.common.observability import ObservabilityMiddleware, metrics, recent_events
 from app.services.pricing.live_lookup import MANUAL_FRESH_FOR, LiveLookupBusy, idle_snapshot, live_lookups
@@ -219,6 +219,13 @@ def current_session(request: Request, response: Response) -> dict:
 def require_role(request: Request, response: Response, *roles: str) -> dict:
     session = current_session(request, response)
     if session["user"].get("app_role", "user") not in roles:
+        # Yetkisi olmayan bir hesabın yönetici uç noktalarını denemesi tek
+        # başına da anlamlı, tekrarlandığında daha da anlamlı: kayda geçer.
+        security_events.kaydet(
+            request, olay="access_denied", karar="reddedildi",
+            sebep="rol yetersiz", user_id=session["user"].get("id"),
+            sayac="access_denied",
+        )
         raise HTTPException(status_code=403, detail="Bu işlem için yetkiniz yok.")
     return session
 
