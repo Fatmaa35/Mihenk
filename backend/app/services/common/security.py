@@ -13,6 +13,7 @@ from fastapi import Request
 from starlette.middleware.base import BaseHTTPMiddleware
 from starlette.responses import JSONResponse
 
+from app.services.common import security_events
 from app.services.common.spa_pages import SPA_PATHS, PUBLIC_FILES
 from starlette.concurrency import run_in_threadpool
 
@@ -218,6 +219,11 @@ class SecurityMiddleware(BaseHTTPMiddleware):
             and request.url.path != "/internal/pipelines/prices"
         ) or (self.strict_origin and request.headers.get("sec-fetch-site") == "cross-site"
               and not origin_allowed and not public_navigation and not public_asset):
+            security_events.kaydet(
+                request, olay="origin_rejected", karar="reddedildi",
+                sebep="köken izinli değil" if origin else "köken başlığı yok",
+                sayac="origin_rejected",
+            )
             return JSONResponse({"detail": "Geçersiz istek kaynağı."}, status_code=403)
         if self.enabled and not (request.url.path.startswith("/static/") or request.url.path in {"/health", "/ready"}):
             # Never trust an unverified cookie (or raw X-Forwarded-For) as the
@@ -237,6 +243,9 @@ class SecurityMiddleware(BaseHTTPMiddleware):
                     bucket, identity, RATE_POLICIES[bucket]
                 )
             if not allowed:
+                security_events.kaydet(
+                    request, olay="rate_limited", karar="reddedildi", sebep=f"kova={bucket}",
+                )
                 return JSONResponse(
                     {"detail": "Çok fazla istek gönderildi. Lütfen kısa süre sonra yeniden deneyin."},
                     status_code=429,

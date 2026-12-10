@@ -1,9 +1,12 @@
 """Mihenk FastAPI composition root."""
+import logging
+
 from fastapi import Request
 from fastapi.responses import JSONResponse
 
 from app.runtime import app, current_session, httpx, require_role, repository, services, settings
 from app.supabase_repository import SupabaseRequestError
+from app.services.common import security_events
 from app.services.common.observability import metrics
 from fastapi.exceptions import RequestValidationError
 from app.routers.platform import router as platform_router
@@ -27,6 +30,34 @@ def supabase_error_handler(request: Request, error: SupabaseRequestError) -> JSO
         409: "İşlem mevcut kayıtla çakışıyor.", 429: "İstek sınırına ulaşıldı. Lütfen daha sonra deneyin.",
     }.get(status, "Veri hizmeti isteği tamamlayamadı. Lütfen daha sonra deneyin.")
     return JSONResponse(status_code=status, content={"detail": message})
+
+
+@app.exception_handler(Exception)
+def unhandled_error_handler(request: Request, error: Exception) -> JSONResponse:
+    """Beklenmeyen hatada kullanıcıya genel mesaj, günlüğe tam ayrıntı.
+
+    Bunun öncesinde yakalanmamış bir hata Starlette'in varsayılan yanıtına
+    düşüyordu: kullanıcı neyin yanlış gittiğini anlatamıyor, biz de hangi
+    isteğin düştüğünü bulamıyorduk. İkisini birbirine bağlayan şey istek
+    kimliği; kullanıcı onu söyleyince kayıt doğrudan bulunabiliyor.
+
+    Hatanın kendisi yanıta girmez: hata metinleri sorgu, dosya yolu ve
+    yapılandırma adı sızdırabilir.
+    """
+    request_id = getattr(request.state, "request_id", None)
+    metrics.increment("unhandled_errors")
+    logging.getLogger("mihenk.errors").exception(
+        "unhandled_error request_id=%s method=%s path=%s",
+        request_id, request.method, request.url.path,
+    )
+    security_events.kaydet(request, olay="unhandled_error", karar="hata",
+                           sebep=type(error).__name__)
+    return JSONResponse(
+        status_code=500,
+        content={"detail": "Beklenmeyen bir hata oluştu. Yeniden deneyin; sürerse "
+                           "destek isterken aşağıdaki numarayı paylaşın.",
+                 "request_id": request_id},
+    )
 
 
 @app.exception_handler(RequestValidationError)

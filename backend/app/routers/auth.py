@@ -4,6 +4,8 @@ import logging
 
 from app.services.reading.gamification import BADGE_RULES, level_for_xp
 
+
+from app.services.common import security_events
 from app.runtime import *  # noqa: F403 - explicit shared runtime boundary
 from app.supabase_repository import SupabaseRequestError
 from app.services.common.security import EmailSendGuard
@@ -55,7 +57,18 @@ def register(payload: RegisterRequest, request: Request, response: Response) -> 
     try:
         session = repository.open_registration_session(payload.display_name, payload.email, payload.password)
     except ValueError as error:
-        raise HTTPException(status_code=409, detail=str(error)) from error
+        # Üst katmanın metni "bu e-posta zaten kayıtlı" diyebiliyordu; bu,
+        # bir adresin sistemde olup olmadığını deneyerek öğrenmeye yarar.
+        # Parola sıfırlama yanıtı zaten tarafsız, kayıt da öyle olmalı.
+        security_events.kaydet(
+            request, olay="registration_rejected", karar="reddedildi",
+            sebep=str(error)[:120], kimlik=payload.email,
+        )
+        raise HTTPException(
+            status_code=409,
+            detail="Kayıt tamamlanamadı. Bilgileri kontrol edip yeniden deneyin; "
+                   "hesabın varsa parolanı sıfırlayabilirsin.",
+        ) from error
     if session.get("access_token"):
         deliver_session(request, response, session)
     return {
@@ -69,9 +82,22 @@ def login(payload: LoginRequest, request: Request, response: Response) -> dict:
     try:
         session = repository.open_login_session(payload.email, payload.password)
     except ValueError as error:
-        raise HTTPException(status_code=401, detail=str(error)) from error
+        # Alt katmanın metni "kullanıcı bulunamadı" ile "parola hatalı"yı
+        # ayırabiliyordu; bu ayrım, bir adresin kayıtlı olup olmadığını
+        # deneyerek öğrenmeye yarar. İki durum da aynı yanıtı verir.
+        security_events.kaydet(
+            request, olay="auth_failed", karar="reddedildi",
+            sebep="kimlik bilgileri eşleşmedi", kimlik=payload.email,
+            sayac="auth_failed",
+        )
+        raise HTTPException(status_code=401, detail="E-posta veya parola hatalı.") from error
     except SupabaseRequestError as error:
         if error.status_code in {400, 401, 422}:
+            security_events.kaydet(
+                request, olay="auth_failed", karar="reddedildi",
+                sebep="kimlik bilgileri eşleşmedi", kimlik=payload.email,
+                sayac="auth_failed",
+            )
             raise HTTPException(status_code=401, detail="E-posta veya parola hatalı.") from error
         raise
     deliver_session(request, response, session)
