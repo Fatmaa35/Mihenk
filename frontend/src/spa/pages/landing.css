@@ -59,20 +59,20 @@ html:has(.lp) { scroll-behavior: smooth; }
 }
 /* Dekoratif katman: içeriğin altında durur, tıklamayı ve imleci yutmaz.
    Yerleşime karışmaması için akış dışında, mutlak konumlu. */
-.lp-hero__sphere {
+.lp-hero__kitap {
   position: absolute;
   inset: 0;
   width: 100%;
   height: 100%;
   z-index: 0;
   pointer-events: none;
-  /* Kenarlarda sertçe kesilmesin: merkeze doğru açılan bir maske ile sönüyor. */
-  mask-image: radial-gradient(ellipse 44% 66% at 67% 49%, #000 46%, transparent 82%);
-  opacity: .9;
+  /* Raf yukarı doğru sönsün: sert bir üst kenar bant gibi duruyor. */
+  mask-image: linear-gradient(to top, #000 0 70%, transparent 100%);
+  opacity: 1;
 }
 @media (max-width: 760px) {
-  /* Dar ekranda metnin arkasında okunabilirliği düşürüyor; daha da soluk. */
-  .lp-hero__sphere { opacity: .4; }
+  /* Telefonda hero iki katına çıkıyor, raf katlamanın çok altında kalıyor. */
+  .lp-hero__kitap { display: none; }
 }
 
 .lp-hero__grid { position: relative; z-index: 1; display: grid; grid-template-columns: minmax(0, 1.05fr) minmax(0, .95fr); gap: var(--space-7); align-items: center; }

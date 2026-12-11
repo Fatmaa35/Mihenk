@@ -2,7 +2,7 @@ import { FormEvent, useRef } from 'react'
 import { Link } from 'react-router'
 import { useMutation } from '@tanstack/react-query'
 import { ArrowRight, Check, Flame, Sparkles } from 'lucide-react'
-import { ParticleSphere } from './ParticleSphere'
+import { ParticleBook } from './ParticleBook'
 import { api } from '../../shared/api/api'
 import type { RecommendationResult } from '../../shared/api/types'
 import { BookCover, Button, Progress } from '../../shared/ui'
@@ -104,7 +104,7 @@ function ProductPreview() {
 export function Hero() {
   return (
     <section className="lp-hero" id="top">
-      <ParticleSphere />
+      <ParticleBook />
       <div className="lp-container lp-hero__grid">
         <div className="lp-hero__copy">
           <p className="lp-kicker"><Sparkles size={14} aria-hidden="true" /> Kişisel okuma pusulan</p>
