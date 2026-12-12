@@ -59,20 +59,38 @@ html:has(.lp) { scroll-behavior: smooth; }
 }
 /* Dekoratif katman: içeriğin altında durur, tıklamayı ve imleci yutmaz.
    Yerleşime karışmaması için akış dışında, mutlak konumlu. */
-.lp-hero__kitap {
+.lp-hero__kure {
+  /* Küre paleti burada: açık ve koyu temanın renkleri yan yana okunuyor ve
+     shader bunları canvas'ın kendi stilinden alıyor. */
+  --kure-1: #3D3AC9;
+  --kure-2: #1E7A4C;
+  --kure-3: #C2317F;
+  --kure-4: #B06A00;
+  --kure-5: #1D6F9C;
+  --kure-arka: #FBFAF7;
+
   position: absolute;
   inset: 0;
   width: 100%;
   height: 100%;
   z-index: 0;
   pointer-events: none;
-  /* Raf yukarı doğru sönsün: sert bir üst kenar bant gibi duruyor. */
-  mask-image: linear-gradient(to top, #000 0 70%, transparent 100%);
+  /* Kenarlarda sertçe kesilmesin: küreye oturan bir maske ile sönüyor. */
+  mask-image: radial-gradient(ellipse 46% 72% at 70% 48%, #000 60%, transparent 92%);
   opacity: 1;
+}
+
+[data-theme="dark"] .lp-hero__kure {
+  --kure-1: #8E8BFF;
+  --kure-2: #4ADE80;
+  --kure-3: #F472B6;
+  --kure-4: #FACC15;
+  --kure-5: #38BDF8;
+  --kure-arka: #121218;
 }
 @media (max-width: 760px) {
   /* Telefonda hero iki katına çıkıyor, raf katlamanın çok altında kalıyor. */
-  .lp-hero__kitap { display: none; }
+  .lp-hero__kure { display: none; }
 }
 
 .lp-hero__grid { position: relative; z-index: 1; display: grid; grid-template-columns: minmax(0, 1.05fr) minmax(0, .95fr); gap: var(--space-7); align-items: center; }
