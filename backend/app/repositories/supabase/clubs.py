@@ -1,6 +1,8 @@
 """Kitap kulüpleri ve canlı okuma odaları."""
 from __future__ import annotations
 
+from app.repositories.supabase.base import in_filtresi
+
 from datetime import date, datetime, timedelta, timezone
 from uuid import uuid4
 
@@ -292,7 +294,7 @@ class SupabaseClubsMixin:
                                                params={"club_id": f"eq.{club_id}", "select": "user_id,role,joined_at", "order": "joined_at.asc"})
         member_user_ids = list({m.get("user_id") for m in members_data if m.get("user_id")})
         member_profiles = self._safe_request_json("GET", "/rest/v1/profiles", default=[], admin=True,
-                                                  params={"id": f"in.({','.join(member_user_ids)})", "select": "id,display_name"}) if member_user_ids else []
+                                                  params={"id": in_filtresi(member_user_ids), "select": "id,display_name"}) if member_user_ids else []
         member_names = {p["id"]: p.get("display_name", "Okur") for p in member_profiles if "id" in p}
         members = [{
             "user_id": m.get("user_id", user_id),
@@ -369,9 +371,9 @@ class SupabaseClubsMixin:
         user_ids = list({item["user_id"] for item in discussions if "user_id" in item})
         book_ids = list({item["book_id"] for item in discussions if "book_id" in item})
         profiles = self._safe_request_json("GET", "/rest/v1/profiles", default=[], admin=True,
-                                           params={"id": f"in.({','.join(user_ids)})", "select": "id,display_name"}) if user_ids else []
+                                           params={"id": in_filtresi(user_ids), "select": "id,display_name"}) if user_ids else []
         discussion_books = self._safe_request_json("GET", "/rest/v1/books", default=[], admin=True,
-                                                   params={"id": f"in.({','.join(book_ids)})", "select": "id,title"}) if book_ids else []
+                                                   params={"id": in_filtresi(book_ids), "select": "id,title"}) if book_ids else []
         names = {item["id"]: item.get("display_name", "Okur") for item in profiles if "id" in item}
         titles = {item["id"]: item.get("title", "Kitap") for item in discussion_books if "id" in item}
         user_curr_pages = {p["book_id"]: p.get("current_page", 0) for p in user_progress_list}
@@ -503,7 +505,7 @@ class SupabaseClubsMixin:
                                                params={"club_id": f"eq.{club_id}", "select": "user_id,role,joined_at", "order": "joined_at.asc"})
         member_ids = [m["user_id"] for m in members_data if "user_id" in m]
         profiles = self._safe_request_json("GET", "/rest/v1/profiles", default=[], admin=True,
-                                           params={"id": f"in.({','.join(member_ids)})", "select": "id,display_name"}) if member_ids else []
+                                           params={"id": in_filtresi(member_ids), "select": "id,display_name"}) if member_ids else []
         prof_map = {p["id"]: p.get("display_name", "Okur") for p in profiles if "id" in p}
 
         progress = self._safe_request_json("GET", "/rest/v1/book_club_progress", default=[], admin=True,
@@ -526,7 +528,7 @@ class SupabaseClubsMixin:
                                                 params={"room_id": f"eq.{room.get('id')}", "select": "*", "order": "created_at.asc", "limit": 50}) if room.get("id") else []
         msg_user_ids = list({msg["user_id"] for msg in messages_data if "user_id" in msg})
         msg_profiles = self._safe_request_json("GET", "/rest/v1/profiles", default=[], admin=True,
-                                               params={"id": f"in.({','.join(msg_user_ids)})", "select": "id,display_name"}) if msg_user_ids else []
+                                               params={"id": in_filtresi(msg_user_ids), "select": "id,display_name"}) if msg_user_ids else []
         msg_prof_map = {p["id"]: p.get("display_name", "Okur") for p in msg_profiles if "id" in p}
 
         messages = [{

@@ -8,6 +8,9 @@ from app.supabase_repository import SupabaseRequestError
 
 router = APIRouter()
 
+# Alarmların baktığı pencere.
+PENCERE_DK = 15
+
 
 @router.post("/admin/invitations", status_code=201)
 def invite_user(payload: UserInvitationRequest, request: Request, response: Response) -> dict:
@@ -36,14 +39,23 @@ def admin_metrics(request: Request, response: Response) -> dict:
     login = snapshot.get("routes", {}).get("/auth/login", {})
     business = snapshot.get("business", {})
     alerts = []
-    if business.get("login_failure_rate", 0) >= .35 and login.get("requests", 0) >= 10:
-        alerts.append({"severity": "warning", "code": "login_failure_spike", "message": "Giriş başarısızlık oranı %35 eşiğini aştı."})
+    # Alarmlar ömür boyu toplamdan değil son PENCERE_DK dakikadan okunur:
+    # toplam sayaç eşiği bir kez aştığında bir daha inmediği için uyarı
+    # kalıcı hâle geliyor ve güvenilirliğini yitiriyordu.
+    basarisiz = metrics.window_count("login_failure", PENCERE_DK)
+    basarili = metrics.window_count("login_success", PENCERE_DK)
+    denemeler = basarisiz + basarili
+    if denemeler >= 10 and basarisiz / denemeler >= .35:
+        alerts.append({"severity": "warning", "code": "login_failure_spike",
+                       "message": f"Giriş başarısızlık oranı son {PENCERE_DK} dakikada %35 eşiğini aştı."})
     if login.get("p95_ms", 0) >= 1500:
         alerts.append({"severity": "warning", "code": "login_p95_high", "message": "Giriş P95 süresi 1500 ms eşiğini aştı."})
-    if business.get("supabase_errors", 0) >= 5:
-        alerts.append({"severity": "critical", "code": "supabase_error_spike", "message": "Supabase hata sayısı alarm eşiğini aştı."})
-    if business.get("suspicious_login_attempts", 0) >= 10:
-        alerts.append({"severity": "critical", "code": "suspicious_login_spike", "message": "Şüpheli giriş denemeleri alarm eşiğini aştı."})
+    if metrics.window_count("supabase_errors", PENCERE_DK) >= 5:
+        alerts.append({"severity": "critical", "code": "supabase_error_spike",
+                       "message": f"Supabase sunucu hatası son {PENCERE_DK} dakikada alarm eşiğini aştı."})
+    if metrics.window_count("suspicious_login_attempts", PENCERE_DK) >= 10:
+        alerts.append({"severity": "critical", "code": "suspicious_login_spike",
+                       "message": f"Şüpheli giriş denemeleri son {PENCERE_DK} dakikada alarm eşiğini aştı."})
     return {**snapshot, "alerts": alerts, "product": {
         "zero_result_queries": quality.get("zero_result_queries", 0),
         "gemma_fallback_rate": quality.get("fallback_rate", 0),

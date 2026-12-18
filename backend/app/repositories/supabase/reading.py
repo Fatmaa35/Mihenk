@@ -7,7 +7,7 @@ from typing import Any
 from app.services.reading.gamification import BADGE_RULES, build_gamification_summary, earned_badge_codes
 from app.services.reading.product_growth import weekly_window
 from app.services.reading.reading_planner import build_schedule, reminder_datetime_utc, schedule_summary
-from app.repositories.supabase.base import SupabaseRequestError
+from app.repositories.supabase.base import SupabaseRequestError, in_filtresi, or_filtresi
 
 class SupabaseReadingMixin:
     def weekly_summary(self, user_id: str, access_token: str | None = None) -> dict:
@@ -23,7 +23,7 @@ class SupabaseReadingMixin:
         owned_ids = [row["book_id"] for row in owned]
         params = {"is_recommendable": "eq.true", "select": self.BOOK_COLUMNS, "order": "quality_score.desc,popularity_score.desc", "limit": 5}
         if owned_ids:
-            params["id"] = f"not.in.({','.join(owned_ids)})"
+            params["id"] = in_filtresi(owned_ids, disinda=True)
         picks = [self._book(row) for row in self._request("GET", "/rest/v1/books", admin=True, params=params).json()]
         return {"start_date": start, "end_date": end,
                 "minutes_read": sum(row["duration_minutes"] for row in sessions),
@@ -383,7 +383,7 @@ class SupabaseReadingMixin:
             "user_id": f"eq.{user_id}", "order": "created_at.desc", "limit": limit,
         }
         if book_id:
-            params["or"] = f"(book_id.eq.{book_id},custom_book_id.eq.{book_id})"
+            params["or"] = or_filtresi((("book_id", "eq", book_id), ("custom_book_id", "eq", book_id)))
         rows = self._request(
             "GET", "/rest/v1/reading_sessions", token=access_token, params=params,
         ).json()
@@ -428,7 +428,7 @@ class SupabaseReadingMixin:
             "user_id": f"eq.{user_id}", "order": "created_at.desc", "limit": limit,
         }
         if book_id:
-            params["or"] = f"(book_id.eq.{book_id},custom_book_id.eq.{book_id})"
+            params["or"] = or_filtresi((("book_id", "eq", book_id), ("custom_book_id", "eq", book_id)))
         rows = self._request(
             "GET", "/rest/v1/book_quotes", token=access_token, params=params,
         ).json()
@@ -453,7 +453,7 @@ class SupabaseReadingMixin:
         if revoked:
             self._request(
                 "DELETE", "/rest/v1/user_badges", admin=True,
-                params={"user_id": f"eq.{user_id}", "badge_code": f"in.({','.join(sorted(revoked))})"},
+                params={"user_id": f"eq.{user_id}", "badge_code": in_filtresi(sorted(revoked))},
             )
         new_codes = qualified - existing
         if new_codes:
@@ -499,7 +499,7 @@ class SupabaseReadingMixin:
         self._request(
             "PATCH", "/rest/v1/user_badges", admin=True,
             params={"user_id": f"eq.{user_id}", "celebrated_at": "is.null",
-                    "badge_code": f"in.({','.join(sorted(kodlar))})"},
+                    "badge_code": in_filtresi(sorted(kodlar))},
             json_body={"celebrated_at": datetime.now(timezone.utc).isoformat()},
             extra_headers={"Prefer": "return=minimal"},
         )

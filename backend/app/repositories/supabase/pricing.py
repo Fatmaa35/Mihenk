@@ -3,7 +3,7 @@ from __future__ import annotations
 
 from datetime import datetime, timedelta, timezone
 from typing import Any
-from app.repositories.supabase.base import SupabaseRequestError
+from app.repositories.supabase.base import SupabaseRequestError, in_filtresi
 
 class SupabasePricingMixin:
     def list_retail_offers(self, book_id: str | None = None, isbn: str | None = None) -> list[dict]:
@@ -76,7 +76,7 @@ class SupabasePricingMixin:
 
     def list_offer_urls(self, retailer_ids: list[str] | None = None) -> list[str]:
         params: dict[str, Any] = {"select": "product_url", "limit": 1000}
-        if retailer_ids: params["retailer_id"] = f"in.({','.join(retailer_ids)})"
+        if retailer_ids: params["retailer_id"] = in_filtresi(retailer_ids)
         return [row["product_url"] for row in self._request("GET", "/rest/v1/offers", admin=True, params=params).json()]
 
 

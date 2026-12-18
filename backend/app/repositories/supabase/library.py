@@ -5,7 +5,7 @@ from datetime import UTC, datetime, timezone
 from typing import Any
 
 from app.services.catalog.catalog_quality import canonical_work_key, deduplicate_library_entries
-from app.repositories.supabase.base import SupabaseRequestError
+from app.repositories.supabase.base import SupabaseRequestError, in_filtresi
 from app.services.common.editions import primary_isbn_by_book
 
 class SupabaseLibraryMixin:
@@ -28,7 +28,7 @@ class SupabaseLibraryMixin:
         if liked_book_ids:
             valid_ids = [row["id"] for row in self._request(
                 "GET", "/rest/v1/books", admin=True,
-                params={"id": f"in.({','.join(liked_book_ids)})", "select": "id"},
+                params={"id": in_filtresi(liked_book_ids), "select": "id"},
             ).json()]
         now = datetime.now(timezone.utc).isoformat()
         payload = {"user_id": user_id, "liked_book_ids": valid_ids, "liked_authors": liked_authors[:20],
@@ -402,7 +402,7 @@ class SupabaseLibraryMixin:
         rows = self._request(
             "GET", "/rest/v1/editions", admin=True,
             params={"select": "isbn,book_id,language,verification_status",
-                    "book_id": f"in.({','.join(unique)})", "limit": 2000},
+                    "book_id": in_filtresi(unique), "limit": 2000},
         ).json()
         return primary_isbn_by_book(rows)
 
@@ -459,7 +459,7 @@ class SupabaseLibraryMixin:
         if feedback_ids:
             feedback_rows = self._request(
                 "GET", "/rest/v1/books", token=access_token,
-                params={"select": self.BOOK_COLUMNS, "id": f"in.({','.join(feedback_ids)})"},
+                params={"select": self.BOOK_COLUMNS, "id": in_filtresi(feedback_ids)},
             ).json()
             feedback_books = [self._book(row) for row in feedback_rows]
         return {

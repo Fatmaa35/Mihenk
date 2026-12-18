@@ -1,6 +1,8 @@
 """Kitap asistanı sohbetleri ve geri alınabilir işlemler."""
 from __future__ import annotations
 
+from app.repositories.supabase.base import or_filtresi
+
 from datetime import datetime, timezone
 from uuid import uuid4
 
@@ -66,7 +68,7 @@ class SupabaseAssistantMixin:
                   "order": "is_pinned.desc,updated_at.desc", "limit": 50}
         if query:
             safe = query.replace(",", " ")
-            params["or"] = f"(title.ilike.*{safe}*,summary.ilike.*{safe}*)"
+            params["or"] = or_filtresi((("title", "ilike", f"*{safe}*"), ("summary", "ilike", f"*{safe}*")))
         return self._request(
             "GET", "/rest/v1/chat_sessions", token=access_token,
             params=params,
