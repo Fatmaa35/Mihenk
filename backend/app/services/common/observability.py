@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from collections import Counter, defaultdict, deque
 import asyncio
+import time
 import json
 import logging
 from urllib.parse import quote, unquote
@@ -14,6 +15,9 @@ from uuid import uuid4
 from fastapi import Request
 from starlette.middleware.base import BaseHTTPMiddleware
 from starlette.concurrency import run_in_threadpool
+
+# Alarm pencerelerinin saklanma süresi: bir saatlik dakikalık kova.
+PENCERE_SAKLAMA_SN = 3600
 
 
 logger = logging.getLogger("kitap_pusulasi.http")
@@ -28,6 +32,8 @@ class MetricsRegistry:
     def __init__(self, sample_size: int = 5000) -> None:
         self.counts: Counter = Counter()
         self.durations: dict[str, deque[float]] = defaultdict(lambda: deque(maxlen=sample_size))
+        # Alarmlar için dakikalık kovalar: {ad: {dakika: sayı}}.
+        self.windows: dict[str, dict[int, int]] = defaultdict(dict)
         self._lock = RLock()
         self._redis = None
         self._redis_prefix = "mihenk:metrics"
@@ -66,11 +72,43 @@ class MetricsRegistry:
     def increment(self, name: str, amount: int = 1) -> None:
         with self._lock:
             self.counts[("business", name)] += amount
+            # Alarmlar için dakikalık kova. Ömür boyu toplam alarm kuramaz:
+            # eşiğe bir kez ulaşan sayaç süreç yeniden başlayana kadar
+            # sönmediği için uyarı kalıcı hâle geliyordu.
+            self.windows[name][int(time.time() // 60)] = self.windows[name].get(int(time.time() // 60), 0) + amount
+            self._eski_kovalari_at(name)
         if self._redis:
             try:
-                self._redis.hincrby(f"{self._redis_prefix}:business", name, amount)
+                pipe = self._redis.pipeline(transaction=False)
+                pipe.hincrby(f"{self._redis_prefix}:business", name, amount)
+                kova = f"{self._redis_prefix}:window:{name}:{int(time.time() // 60)}"
+                pipe.incrby(kova, amount)
+                pipe.expire(kova, PENCERE_SAKLAMA_SN)
+                pipe.execute()
             except Exception:
                 logger.exception("redis_metrics_increment_failed")
+
+    def _eski_kovalari_at(self, name: str) -> None:
+        sinir = int(time.time() // 60) - PENCERE_SAKLAMA_SN // 60
+        for dakika in [d for d in self.windows[name] if d < sinir]:
+            del self.windows[name][dakika]
+
+    def window_count(self, name: str, dakika: int = 15) -> int:
+        """Son `dakika` içindeki artış sayısı.
+
+        Alarm eşikleri bunu kullanır: ömür boyu toplam yükseldikçe bir daha
+        inmez, pencereli sayım ise olay bitince kendiliğinden söner.
+        """
+        simdi = int(time.time() // 60)
+        kovalar = range(simdi - dakika + 1, simdi + 1)
+        if self._redis:
+            try:
+                anahtarlar = [f"{self._redis_prefix}:window:{name}:{d}" for d in kovalar]
+                return sum(int(v) for v in self._redis.mget(anahtarlar) if v)
+            except Exception:
+                logger.exception("redis_metrics_window_failed")
+        with self._lock:
+            return sum(self.windows[name].get(d, 0) for d in kovalar)
 
     @staticmethod
     def percentile(values: list[float], value: float) -> float:

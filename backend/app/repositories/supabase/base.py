@@ -1,8 +1,59 @@
 from __future__ import annotations
 
-from typing import Any
+import re
+from typing import Any, Iterable
 
 import httpx
+
+
+# PostgREST'te `or=(...)`, `and=(...)` ve `in.(...)` birer ifadedir: virgül ve
+# parantez ayraç görevi görür. Kullanıcıdan gelen bir değer bu ifadelerin içine
+# ham girerse filtreden çıkıp sorgunun anlamını değiştirebilir; en hafif hâliyle
+# ayrıştırma hatası verip 400 döndürür.
+#
+# Bu yüzden değerler BİRLEŞTİRİLMEDEN ÖNCE doğrulanır. Birleşmiş dizgeyi
+# doğrulamak işe yaramaz: enjekte edilen parça da yapısal olarak geçerli
+# görünür, yani `x,user_id.neq.123` ile normal bir koşul ayırt edilemez.
+_KIMLIK = re.compile(r"^[A-Za-z0-9_-]{1,100}$")
+_SUTUN = re.compile(r"^[A-Za-z_][A-Za-z0-9_]{0,62}$")
+# Arama kalıplarında boşluk, yüzde ve yıldız olabiliyor; ayraçlar olamaz.
+_ARAMA = re.compile(r"^[^,()]{0,200}$")
+
+
+class FiltreHatasi(ValueError):
+    """Bir filtre değeri PostgREST ifadesine güvenle konulamıyor."""
+
+
+def filtre_kimligi(deger: Any) -> str:
+    """Tek bir kimliği ifade içine konulabilir hâle getirir."""
+    metin = str(deger)
+    if not _KIMLIK.match(metin):
+        raise FiltreHatasi(f"Geçersiz filtre değeri: {metin[:40]!r}")
+    return metin
+
+
+def in_filtresi(degerler: Iterable[Any], *, disinda: bool = False) -> str:
+    """`in.(a,b,c)` ifadesini her öğeyi doğrulayarak kurar."""
+    ogeler = [filtre_kimligi(d) for d in degerler]
+    onek = "not.in" if disinda else "in"
+    return f"{onek}.({','.join(ogeler)})"
+
+
+def or_filtresi(kosullar: Iterable[tuple[str, str, Any]]) -> str:
+    """`(sutun.op.deger,...)` ifadesini her parçayı doğrulayarak kurar."""
+    parcalar = []
+    for sutun, islec, deger in kosullar:
+        if not _SUTUN.match(sutun) or not islec.isalpha():
+            raise FiltreHatasi(f"Geçersiz filtre koşulu: {sutun}.{islec}")
+        metin = str(deger)
+        # ilike/like kalıpları yıldız taşır; eşitlik koşulları kimlik olmalı.
+        if islec in {"like", "ilike"}:
+            if not _ARAMA.match(metin):
+                raise FiltreHatasi("Arama kalıbında ayraç olamaz.")
+        else:
+            metin = filtre_kimligi(metin)
+        parcalar.append(f"{sutun}.{islec}.{metin}")
+    return f"({','.join(parcalar)})"
 
 
 
@@ -61,6 +112,27 @@ class SupabaseBase:
             return raw_message
         return "Supabase isteği tamamlanamadı."
 
+    @staticmethod
+    def _filtreleri_dogrula(params: dict[str, Any] | None) -> None:
+        """İkinci savunma katmanı: yardımcıları atlayan kodu da yakalar.
+
+        Yardımcılar değerleri birleştirmeden doğruluyor; bu kontrol ise giden
+        her isteğe bakıp kaba kaçışları (iç içe parantez, ayraç taşıyan öğe)
+        durduruyor. Tek başına yeterli değil, yardımcıların yerini tutmaz.
+        """
+        for anahtar, deger in (params or {}).items():
+            if not isinstance(deger, str):
+                continue
+            govde = None
+            if anahtar in {"or", "and"} and deger.startswith("(") and deger.endswith(")"):
+                govde = deger[1:-1]
+            elif deger.startswith(("in.(", "not.in.(")) and deger.endswith(")"):
+                govde = deger[deger.index("(") + 1:-1]
+            if govde is None:
+                continue
+            if "(" in govde or ")" in govde:
+                raise FiltreHatasi(f"Filtre ifadesinde iç içe parantez: {anahtar}")
+
     def _request(
         self,
         method: str,
@@ -78,6 +150,7 @@ class SupabaseBase:
             raise SupabaseRequestError(
                 "Bu işlem için döndürülmüş yeni bir SUPABASE_SECRET_KEY gereklidir.", 503
             )
+        self._filtreleri_dogrula(params)
         headers = {"apikey": key, "Accept": "application/json"}
         if token:
             headers["Authorization"] = f"Bearer {token}"

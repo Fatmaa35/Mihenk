@@ -6,7 +6,7 @@ import re
 from pathlib import Path
 from typing import Any
 
-from app.repositories.supabase.base import SupabaseRequestError
+from app.repositories.supabase.base import SupabaseRequestError, or_filtresi
 from app.services.catalog.catalog_quality import enrich_book_record, normalize_isbn
 
 class SupabaseCatalogMixin:
@@ -185,9 +185,9 @@ class SupabaseCatalogMixin:
         phrase = self._search_phrase((query or "").strip())
         if phrase:
             pattern = f"*{phrase}*"
-            params["or"] = (
-                f"(title.ilike.{pattern},author.ilike.{pattern},"
-                f"genre.ilike.{pattern},description.ilike.{pattern})"
+            params["or"] = or_filtresi(
+                (sutun, "ilike", pattern)
+                for sutun in ("title", "author", "genre", "description")
             )
         response = self._request(
             "GET",

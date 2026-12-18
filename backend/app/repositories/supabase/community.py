@@ -2,7 +2,7 @@
 from __future__ import annotations
 
 from datetime import datetime, timezone
-from app.repositories.supabase.base import SupabaseRequestError
+from app.repositories.supabase.base import SupabaseRequestError, in_filtresi
 
 class SupabaseCommunityMixin:
     def upsert_book_rating(self, user_id: str, book_id: str, rating: int, access_token: str | None = None) -> dict:
@@ -28,7 +28,7 @@ class SupabaseCommunityMixin:
         author_ids = sorted({row["user_id"] for row in comments}); profiles = {}
         if author_ids:
             profile_rows = self._request("GET", "/rest/v1/profiles", admin=True,
-                params={"select": "id,display_name,is_verified,verification_label", "id": f"in.({','.join(author_ids)})"}).json()
+                params={"select": "id,display_name,is_verified,verification_label", "id": in_filtresi(author_ids)}).json()
             profiles = {row["id"]: {key: row.get(key) for key in ("display_name", "is_verified", "verification_label")} for row in profile_rows}
         public_comments = [{key: row[key] for key in ("id", "book_id", "content", "contains_spoiler", "status", "created_at", "updated_at")} |
                            {"is_mine": row["user_id"] == user_id, "author": profiles.get(row["user_id"], {"display_name": "Okur", "is_verified": False, "verification_label": None})}
@@ -80,12 +80,12 @@ class SupabaseCommunityMixin:
         profiles = {}
         if author_ids:
             rows = self._request("GET", "/rest/v1/profiles", admin=True, params={
-                "select": "id,display_name,is_verified,verification_label", "id": f"in.({','.join(author_ids)})"}).json()
+                "select": "id,display_name,is_verified,verification_label", "id": in_filtresi(author_ids)}).json()
             profiles = {row["id"]: {"display_name": row["display_name"],
                         "is_verified": row.get("is_verified", False), "verification_label": row.get("verification_label")} for row in rows}
         comment_ids = [row["id"] for row in comments]
         votes = self._request("GET", "/rest/v1/comment_helpful_votes", token=access_token, params={
-            "select": "user_id,comment_id", "comment_id": f"in.({','.join(comment_ids)})", "limit": 5000}).json() if comment_ids else []
+            "select": "user_id,comment_id", "comment_id": in_filtresi(comment_ids), "limit": 5000}).json() if comment_ids else []
         followed = self._request("GET", "/rest/v1/user_follows", token=access_token, params={
             "select": "followed_id", "follower_id": f"eq.{user_id}", "limit": 5000}).json()
         followed_ids = {row["followed_id"] for row in followed}
@@ -194,9 +194,9 @@ class SupabaseCommunityMixin:
             return []
         comments = self._request("GET", "/rest/v1/book_comments", token=access_token, params={
             "select": "id,user_id,book_id,parent_comment_id,content,contains_spoiler,created_at,book:books(title,author,cover_url)",
-            "user_id": f"in.({','.join(ids)})", "status": "eq.published", "order": "created_at.desc", "limit": limit}).json()
+            "user_id": in_filtresi(ids), "status": "eq.published", "order": "created_at.desc", "limit": limit}).json()
         profiles = self._request("GET", "/rest/v1/profiles", admin=True, params={
-            "select": "id,display_name,is_verified,verification_label", "id": f"in.({','.join(ids)})"}).json()
+            "select": "id,display_name,is_verified,verification_label", "id": in_filtresi(ids)}).json()
         by_id = {row["id"]: row for row in profiles}
         return [{**{key: row.get(key) for key in ("id", "book_id", "parent_comment_id", "content", "contains_spoiler", "created_at")},
                  "author_id": row["user_id"], **by_id.get(row["user_id"], {}),

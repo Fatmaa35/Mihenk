@@ -187,7 +187,7 @@ def test_auth_response_omits_credentials():
 
 
 def test_database_error_does_not_disclose_schema():
-    from app.main import supabase_error_handler
+    from app.services.common.hata_yanitlari import supabase_hatasi_yaniti as supabase_error_handler
     from app.supabase_repository import SupabaseRequestError
     response = supabase_error_handler(None, SupabaseRequestError("public.secret_table secret_value", 404))
     assert response.status_code == 502

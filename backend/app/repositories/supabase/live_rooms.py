@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from uuid import UUID
 
-from app.repositories.supabase.base import SupabaseRequestError
+from app.repositories.supabase.base import SupabaseRequestError, in_filtresi
 from app.services.common.live_rooms import (
     HISTORY_LIMIT, MAX_MEMBERS, SYSTEM_TEXT, is_present, iso, message_view, new_invite_code,
     normalize_invite_code, now_utc, participant_view, room_view, sort_participants,
@@ -27,7 +27,7 @@ class SupabaseLiveRoomsMixin:
         ids = sorted(value for value in user_ids if value and _uuid(value))
         if not ids:
             return {}
-        rows = self._live_rows("/rest/v1/profiles", {"id": f"in.({','.join(ids)})", "select": "id,display_name"})
+        rows = self._live_rows("/rest/v1/profiles", {"id": in_filtresi(ids), "select": "id,display_name"})
         return {row["id"]: row.get("display_name") or "Okur" for row in rows}
 
     def _live_member(self, room_id: str, user_id: str) -> tuple[dict, dict]:
@@ -80,11 +80,11 @@ class SupabaseLiveRoomsMixin:
         if not mine:
             return []
         roles = {row["room_id"]: row["role"] for row in mine}
-        ids = ",".join(roles)
-        rooms = self._live_rows("/rest/v1/live_rooms", {"id": f"in.({ids})", "closed_at": "is.null", "select": "*",
+        oda_filtresi = in_filtresi(roles)
+        rooms = self._live_rows("/rest/v1/live_rooms", {"id": oda_filtresi, "closed_at": "is.null", "select": "*",
                                                         "order": "created_at.desc"})
         members = self._live_rows("/rest/v1/live_room_members",
-                                  {"room_id": f"in.({ids})", "removed_at": "is.null", "select": "room_id,last_seen_at"})
+                                  {"room_id": oda_filtresi, "removed_at": "is.null", "select": "room_id,last_seen_at"})
         now = now_utc()
         result = []
         for room in rooms:

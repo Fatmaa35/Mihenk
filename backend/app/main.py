@@ -7,6 +7,8 @@ from fastapi.responses import JSONResponse
 from app.runtime import app, current_session, httpx, require_role, repository, services, settings
 from app.supabase_repository import SupabaseRequestError
 from app.services.common import security_events
+from app.repositories.supabase.base import FiltreHatasi
+from app.services.common.hata_yanitlari import filtre_hatasi_yaniti, supabase_hatasi_yaniti
 from app.services.common.observability import metrics
 from fastapi.exceptions import RequestValidationError
 from app.routers.platform import router as platform_router
@@ -21,15 +23,8 @@ from app.routers.live_rooms import router as live_rooms_router
 from app.routers.product import create_product_router
 from app.routers.beta import create_beta_router
 
-@app.exception_handler(SupabaseRequestError)
-def supabase_error_handler(request: Request, error: SupabaseRequestError) -> JSONResponse:
-    metrics.increment("supabase_errors")
-    status = error.status_code if error.status_code in {401, 403, 409, 429} else 502
-    message = {
-        401: "Oturum doğrulanamadı.", 403: "Bu işlem için yetkiniz yok.",
-        409: "İşlem mevcut kayıtla çakışıyor.", 429: "İstek sınırına ulaşıldı. Lütfen daha sonra deneyin.",
-    }.get(status, "Veri hizmeti isteği tamamlayamadı. Lütfen daha sonra deneyin.")
-    return JSONResponse(status_code=status, content={"detail": message})
+app.add_exception_handler(FiltreHatasi, filtre_hatasi_yaniti)
+app.add_exception_handler(SupabaseRequestError, supabase_hatasi_yaniti)
 
 
 @app.exception_handler(Exception)
@@ -67,7 +62,6 @@ def validation_error_handler(request: Request, error: RequestValidationError) ->
         {"loc": item["loc"], "msg": item["msg"], "type": item["type"]}
         for item in error.errors()
     ]})
-
 
 
 for feature_router in (
