@@ -1,15 +1,15 @@
 import { ComponentRef, useRef, useState } from 'react'
 import {
-  KeyboardAvoidingView, Platform, Pressable, ScrollView, Text, TextInput, View,
+  Pressable, ScrollView, Text, TextInput, View,
 } from 'react-native'
 import { Feather } from '@expo/vector-icons'
 import { useRouter } from 'expo-router'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import { ChatMessage, useAssistant } from '../src/api/discover'
 import { useReportAnswer } from '../src/api/report'
-import { Notice, Pill } from '../src/ui/components'
+import { Notice, Pill, KeyboardSafe } from '../src/ui/components'
 import { makeStyles, useTheme } from '../src/ui/ThemeProvider'
-import { BORDER, fonts, radius, space } from '../src/ui/theme'
+import { BORDER, contentWidth, fonts, radius, space } from '../src/ui/theme'
 
 const OPENERS = [
   'Kitaplığımda ne var?',
@@ -101,17 +101,15 @@ export default function AsistanScreen() {
   }
 
   return (
-    <KeyboardAvoidingView
-      style={styles.flex}
-      behavior={Platform.OS === 'ios' ? 'padding' : undefined}
-      keyboardVerticalOffset={insets.top}
-    >
+    <KeyboardSafe>
       <View style={[styles.header, { paddingTop: insets.top + space[2] }]}>
+        <View style={styles.headerContent}>
         <Pressable accessibilityRole="button" onPress={() => router.back()} style={styles.back}>
           <Feather name="chevron-left" size={20} color={theme.accentSoftInk} />
           <Text style={styles.backLabel}>Geri</Text>
         </Pressable>
         <Text style={styles.title}>Kitap asistanı</Text>
+        </View>
       </View>
 
       <ScrollView
@@ -160,7 +158,8 @@ export default function AsistanScreen() {
         ) : null}
       </ScrollView>
 
-      <View style={[styles.composer, { paddingBottom: insets.bottom + space[2] }]}>
+      <View style={[styles.composerBar, { paddingBottom: insets.bottom + space[2] }]}>
+        <View style={styles.composer}>
         <TextInput
           style={styles.input}
           value={draft}
@@ -181,21 +180,23 @@ export default function AsistanScreen() {
         >
           <Feather name="send" size={18} color={theme.accentInk} />
         </Pressable>
+        </View>
       </View>
-    </KeyboardAvoidingView>
+    </KeyboardSafe>
   )
 }
 
 const useStyles = makeStyles((theme) => ({
   flex: { flex: 1, backgroundColor: theme.bg },
   header: {
-    paddingHorizontal: space[4], paddingBottom: space[2], gap: space[1],
+    paddingBottom: space[2],
     backgroundColor: theme.surface, borderBottomWidth: BORDER, borderBottomColor: theme.lineStrong,
   },
   back: { flexDirection: 'row', alignItems: 'center', gap: 2 },
   backLabel: { fontFamily: fonts.bodyBold, fontSize: 15, color: theme.accentSoftInk },
   title: { fontFamily: fonts.displayExtra, fontSize: 24, color: theme.ink },
-  thread: { padding: space[4], gap: space[3] },
+  headerContent: { ...contentWidth, paddingHorizontal: space[4], gap: space[1] },
+  thread: { ...contentWidth, padding: space[4], gap: space[3] },
   intro: { gap: space[2], paddingVertical: space[4] },
   introTitle: { fontFamily: fonts.display, fontSize: 20, color: theme.ink },
   introText: { fontFamily: fonts.body, fontSize: 15, color: theme.ink2, lineHeight: 21 },
@@ -213,9 +214,9 @@ const useStyles = makeStyles((theme) => ({
   reportText: { fontFamily: fonts.bodyMedium, fontSize: 13, color: theme.ink2 },
   reportStrong: { fontFamily: fonts.bodyBold, fontSize: 13, color: theme.accentSoftInk },
   suggestions: { gap: space[2], alignItems: 'flex-start' },
-  composer: {
-    flexDirection: 'row', alignItems: 'center', gap: space[2],
-    paddingHorizontal: space[4], paddingTop: space[2],
+  composer: { ...contentWidth, flexDirection: 'row', alignItems: 'center', gap: space[2], paddingHorizontal: space[4] },
+  composerBar: {
+    paddingTop: space[2],
     backgroundColor: theme.surface, borderTopWidth: BORDER, borderTopColor: theme.lineStrong,
   },
   input: {

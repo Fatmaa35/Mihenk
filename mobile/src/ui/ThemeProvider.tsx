@@ -15,7 +15,7 @@ const ThemeContext = createContext<ThemeValue>({
   theme: lightTheme, preference: 'auto', setPreference: () => {},
 })
 
-/** Tema telefonun ayarına uyar; kişi Profil'den sabitlerse seçimi telefonda saklanır. */
+/** Tema telefonun ayarına uyar; kişi Ayarlar'dan sabitlerse seçimi telefonda saklanır. */
 export function ThemeProvider({ children }: { children: React.ReactNode }) {
   const system = useColorScheme()
   const [preference, setStored] = useState<ThemePreference>('auto')

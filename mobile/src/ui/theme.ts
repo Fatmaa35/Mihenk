@@ -94,3 +94,6 @@ export const fonts = {
 /** Sert gölgenin kalınlığı: web'deki `4px 4px 0` ile aynı. */
 export const SHADOW_OFFSET = 4
 export const BORDER = 2
+
+/** Tablet ve katlanabilir ekranda içerik boydan boya uzamaz, ortada okunur genişlikte durur. */
+export const contentWidth = { width: '100%', maxWidth: 640, alignSelf: 'center' } as const

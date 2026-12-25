@@ -1,14 +1,14 @@
 import { useState } from 'react'
-import { KeyboardAvoidingView, Platform, Pressable, ScrollView, Text, View } from 'react-native'
+import { Pressable, ScrollView, Text, View } from 'react-native'
 import { useRouter } from 'expo-router'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import { SHELVES, booksOnShelf, useBootstrap } from '../src/api/library'
 import { useQuotes, useSaveQuote } from '../src/api/profile'
 import { makeStyles } from '../src/ui/ThemeProvider'
 import {
-  BackLink, Button, Card, Empty, Field, Heading, Loading, Notice, Pill, Tile,
+  BackLink, Button, Card, Empty, Field, Heading, Loading, Notice, Pill, Tile, KeyboardSafe,
 } from '../src/ui/components'
-import { fonts, space } from '../src/ui/theme'
+import { contentWidth, fonts, space } from '../src/ui/theme'
 
 /** Alıntı listesi ve ekleme. Paylaşılabilir görsel kart yalnızca web'de. */
 export default function AlintilarScreen() {
@@ -39,7 +39,7 @@ export default function AlintilarScreen() {
   }
 
   return (
-    <KeyboardAvoidingView style={styles.flex} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
+    <KeyboardSafe>
       <ScrollView
         contentContainerStyle={[
           styles.page, { paddingTop: insets.top + space[2], paddingBottom: insets.bottom + space[6] },
@@ -86,13 +86,13 @@ export default function AlintilarScreen() {
           </Tile>
         ))}
       </ScrollView>
-    </KeyboardAvoidingView>
+    </KeyboardSafe>
   )
 }
 
 const useStyles = makeStyles((theme) => ({
   flex: { flex: 1, backgroundColor: theme.bg },
-  page: { paddingHorizontal: space[4], gap: space[3] },
+  page: { ...contentWidth, paddingHorizontal: space[4], gap: space[3] },
   label: { fontFamily: fonts.bodyBold, fontSize: 14, color: theme.ink },
   books: { gap: space[1] },
   row: { flexDirection: 'row', gap: space[2], marginTop: space[1] },

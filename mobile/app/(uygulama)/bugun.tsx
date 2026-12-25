@@ -8,8 +8,8 @@ import { SuggestedBook, useReadingDashboard, useWeeklySummary } from '../../src/
 import type { LibraryBook } from '../../src/api/types'
 import { firstName, greeting } from '../../src/features/today/greeting'
 import { makeStyles, useTheme } from '../../src/ui/ThemeProvider'
-import { Bar, Button, Cover, Loading, Notice, Progress, Tile } from '../../src/ui/components'
-import { BORDER, fonts, radius, space } from '../../src/ui/theme'
+import { Bar, Button, Cover, LoadError, Loading, Notice, Progress, Tile } from '../../src/ui/components'
+import { BORDER, contentWidth, fonts, radius, space } from '../../src/ui/theme'
 
 function ContinueReading({ book }: { book: LibraryBook | undefined }) {
   const styles = useStyles()
@@ -80,7 +80,14 @@ export default function BugunScreen() {
 
   if (bootstrap.isPending) return <Loading label="Bugünün hazırlanıyor…" />
 
-  const name = firstName(bootstrap.data?.user.display_name)
+  if (!bootstrap.data) {
+    return (
+      <LoadError message={bootstrap.error?.message ?? 'Kitaplığın alınamadı.'} busy={bootstrap.isFetching}
+        onRetry={() => { void bootstrap.refetch(); void weekly.refetch(); void dashboard.refetch() }} />
+    )
+  }
+
+  const name = firstName(bootstrap.data.user.display_name)
   const streak = dashboard.data?.current_streak ?? 0
   const goal = dashboard.data?.goal
   const suggestions = weekly.data?.recommendations.slice(0, 6) ?? []
@@ -170,7 +177,7 @@ export default function BugunScreen() {
 
 const useStyles = makeStyles((theme) => ({
   flex: { flex: 1, backgroundColor: theme.bg },
-  page: { paddingHorizontal: space[4], paddingBottom: space[6], gap: space[4] },
+  page: { ...contentWidth, paddingHorizontal: space[4], paddingBottom: space[6], gap: space[4] },
   header: { gap: space[2], alignItems: 'flex-start' },
   title: { fontFamily: fonts.displayExtra, fontSize: 29, lineHeight: 34, color: theme.ink, letterSpacing: -0.5 },
   streak: {

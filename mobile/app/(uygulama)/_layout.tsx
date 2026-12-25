@@ -1,6 +1,6 @@
 import { Feather } from '@expo/vector-icons'
 import { Tabs } from 'expo-router'
-import { View } from 'react-native'
+import { Text, View } from 'react-native'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import { useTheme } from '../../src/ui/ThemeProvider'
 import { fonts, radius } from '../../src/ui/theme'
@@ -34,7 +34,13 @@ export default function AppTabs() {
         },
         // Varsayılan simge kutusu 31 birim; hap (21 + 2×16) sığmayınca simge kayboluyor.
         tabBarIconStyle: { width: 53, height: 31 },
-        tabBarLabelStyle: { fontFamily: fonts.bodyMedium, fontSize: 12, marginTop: 2 },
+        // Tablette ad simgenin yanına kayıp hapa yapışmasın.
+        tabBarLabelPosition: 'below-icon',
+        // Beş sekme yan yana: büyük yazı ayarında ad kesilmesin diye büyüme sınırlı.
+        tabBarLabel: ({ color, children }) => (
+          <Text maxFontSizeMultiplier={1.2} numberOfLines={1}
+            style={{ fontFamily: fonts.bodyMedium, fontSize: 12, marginTop: 2, color }}>{children}</Text>
+        ),
         // Boşluk sahnede: kaydırılan içerik saatin ve pil simgesinin altına girmez.
         sceneStyle: { backgroundColor: theme.bg, paddingTop: insets.top },
       }}

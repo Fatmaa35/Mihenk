@@ -4,9 +4,9 @@ import { Feather } from '@expo/vector-icons'
 import { useRouter } from 'expo-router'
 import { SHELF_LABEL, SHELVES, booksOnShelf, useBootstrap } from '../../src/api/library'
 import type { LibraryBook, Shelf } from '../../src/api/types'
-import { Cover, Empty, Hard, Heading, Loading, Notice, Pill, Progress } from '../../src/ui/components'
+import { Cover, Empty, Heading, Loading, Notice, Pill, Progress } from '../../src/ui/components'
 import { makeStyles, useTheme } from '../../src/ui/ThemeProvider'
-import { BORDER, SHADOW_OFFSET, fonts, radius, space } from '../../src/ui/theme'
+import { BORDER, contentWidth, fonts, radius, space } from '../../src/ui/theme'
 
 function ShelfTabs({ value, onChange, counts }: {
   value: Shelf
@@ -51,7 +51,6 @@ function BookRow({ book }: { book: LibraryBook }) {
         onPress={() => router.push({ pathname: '/kitap/[id]', params: { id: book.id } })}
         style={({ pressed }) => (pressed ? styles.pressed : undefined)}
       >
-        <Hard style={styles.rowShadow}>
           <View style={styles.row}>
             <Cover title={book.title} url={book.cover_url} isbn={book.isbn} />
             <View style={styles.rowText}>
@@ -65,7 +64,6 @@ function BookRow({ book }: { book: LibraryBook }) {
             </View>
             <Feather name="chevron-right" size={20} color={theme.ink2} />
           </View>
-        </Hard>
       </Pressable>
     </>
   )
@@ -85,7 +83,8 @@ export default function KitaplikScreen() {
   const books = booksOnShelf(bootstrap.data, shelf)
 
   return (
-    <View style={[styles.page, { paddingTop: space[3] }]}>
+    <View style={styles.page}>
+      <View style={styles.content}>
       <View style={styles.head}>
         <View style={styles.headText}>
           <Heading title="Kitaplığım" subtitle="Bütün rafların tek yerde." />
@@ -117,12 +116,14 @@ export default function KitaplikScreen() {
           }
         />
       ) : null}
+      </View>
     </View>
   )
 }
 
 const useStyles = makeStyles((theme) => ({
-  page: { flex: 1, backgroundColor: theme.bg, paddingHorizontal: space[4], gap: space[3] },
+  page: { flex: 1, backgroundColor: theme.bg },
+  content: { ...contentWidth, flex: 1, paddingHorizontal: space[4], paddingTop: space[3], gap: space[3] },
   head: { flexDirection: 'row', alignItems: 'center', gap: space[3] },
   headText: { flex: 1 },
   add: {
@@ -133,9 +134,7 @@ const useStyles = makeStyles((theme) => ({
   // yoksa boş alanın tamamını kaplar ve raf listesi aşağı itilir.
   tabsScroll: { flexGrow: 0, flexShrink: 0 },
   tabs: { gap: space[2], paddingVertical: space[1], paddingRight: space[4], alignItems: 'center' },
-  // Sert gölge kartı sola kaydırır; liste kenarında kırpılmasın.
-  list: { paddingLeft: SHADOW_OFFSET, paddingTop: space[1], paddingBottom: space[6], gap: space[3] },
-  rowShadow: { marginRight: SHADOW_OFFSET, marginBottom: SHADOW_OFFSET },
+  list: { paddingTop: space[1], paddingBottom: space[6], gap: space[3] },
   row: {
     flexDirection: 'row', alignItems: 'center', gap: space[3], backgroundColor: theme.surface,
     borderRadius: radius.m, borderWidth: BORDER, borderColor: theme.lineStrong, padding: space[3],
