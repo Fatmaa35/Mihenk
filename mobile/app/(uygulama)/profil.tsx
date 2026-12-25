@@ -1,26 +1,21 @@
 import { useState } from 'react'
-import { Linking, Pressable, ScrollView, Text, View } from 'react-native'
+import { Pressable, ScrollView, Text, View } from 'react-native'
 import { Feather } from '@expo/vector-icons'
 import { useRouter } from 'expo-router'
-import { api, API_URL } from '../../src/api/client'
 import { useBootstrap } from '../../src/api/library'
 import {
   Badge, ReadingDashboard, useGamification, useReadingDashboard, useUpdateReadingGoal,
 } from '../../src/api/profile'
-import { useSession } from '../../src/session/SessionProvider'
-import { Bar, Button, Card, Field, Heading, Loading, Notice, Pill, Tile } from '../../src/ui/components'
-import { makeStyles, useTheme, useThemePreference } from '../../src/ui/ThemeProvider'
-import { BORDER, ThemePreference, fonts, space } from '../../src/ui/theme'
+import { useReadingStats } from '../../src/api/reading'
+import { Bar, Button, Card, Field, Heading, LoadError, Loading, Notice, Tile, KeyboardSafe } from '../../src/ui/components'
+import { makeStyles, useTheme } from '../../src/ui/ThemeProvider'
+import { BORDER, contentWidth, fonts, radius, space } from '../../src/ui/theme'
 
 const BADGE_ICONS: Record<string, keyof typeof Feather.glyphMap> = {
   first_shelf: 'book-open', first_review: 'edit-3', reader_5: 'book', reader_25: 'award',
   genre_explorer: 'compass', active_7: 'calendar', streak_7: 'zap', critic_10: 'message-square',
   ratings_10: 'star', goal_getter: 'target',
 }
-
-const THEMES: { value: ThemePreference; label: string }[] = [
-  { value: 'auto', label: 'Otomatik' }, { value: 'light', label: 'Açık' }, { value: 'dark', label: 'Koyu' },
-]
 
 function Goal({ goal }: { goal: ReadingDashboard['goal'] }) {
   const styles = useStyles()
@@ -83,142 +78,95 @@ function Badges({ badges }: { badges: Badge[] }) {
   )
 }
 
-/**
- * Profil ve hesap. Play Store, uygulama içinden hesap silme yolu sunulmasını
- * şart koşuyor; silme iki aşamalı onayla yapılır ve sunucudaki
- * `DELETE /me/account` ucunu çağırır.
- */
+/** Okuma yolculuğunun özeti; hesap işlemleri Ayarlar ekranında. */
 export default function ProfilScreen() {
   const styles = useStyles()
   const theme = useTheme()
   const bootstrap = useBootstrap()
-  const { signOut } = useSession()
   const router = useRouter()
   const dashboard = useReadingDashboard()
   const gamification = useGamification()
-  const { preference, setPreference } = useThemePreference()
-  const [confirming, setConfirming] = useState(false)
-  const [busy, setBusy] = useState(false)
-  const [error, setError] = useState<string | null>(null)
-
-  const deleteAccount = async () => {
-    setError(null)
-    setBusy(true)
-    try {
-      await api<void>('/me/account', { method: 'DELETE' })
-      await signOut()
-    } catch (caught) {
-      setError(caught instanceof Error ? caught.message : 'Hesap silinemedi.')
-    } finally {
-      setBusy(false)
-      setConfirming(false)
-    }
-  }
+  const focus = useReadingStats()
 
   if (bootstrap.isPending) return <Loading />
+  if (!bootstrap.data) {
+    return (
+      <LoadError message={bootstrap.error?.message ?? 'Profilin alınamadı.'} busy={bootstrap.isFetching}
+        onRetry={() => void bootstrap.refetch()} />
+    )
+  }
 
   const level = gamification.data?.level
   const failure = bootstrap.error ?? dashboard.error ?? gamification.error
 
   return (
-    <ScrollView
-      style={styles.flex}
-      contentContainerStyle={[
-        styles.page,
-        { paddingTop: space[3], paddingBottom: space[6] },
-      ]}
-    >
-      <Heading title={bootstrap.data?.user.display_name ?? 'Profil'} />
-      {level ? (
-        <View style={styles.level}>
-          <Text style={styles.levelText}>Seviye {level.number} · {level.name} · {gamification.data?.xp} XP</Text>
-          <Bar percent={level.progress_percent} label="Sonraki seviyeye ilerleme" />
+    <KeyboardSafe>
+      <ScrollView
+        style={styles.flex}
+        contentContainerStyle={[
+          styles.page,
+          { paddingTop: space[3], paddingBottom: space[6] },
+        ]}
+      >
+        <View style={styles.head}>
+          <View style={styles.headText}><Heading title={bootstrap.data.user.display_name} /></View>
+          <Pressable accessibilityRole="button" accessibilityLabel="Ayarlar" onPress={() => router.push('/ayarlar')}
+            style={({ pressed }) => [styles.settings, pressed && styles.pressed]}>
+            <Feather name="settings" size={22} color={theme.ink} />
+          </Pressable>
         </View>
-      ) : null}
-      {failure ? <Notice message={failure.message} /> : null}
-
-      {dashboard.data ? (
-        <>
-          <Goal goal={dashboard.data.goal} />
-          <View style={styles.stats}>
-            <Tile tone="lilac" eyebrow="Sayfa" style={styles.stat}>
-              <Text style={styles.statValue}>{dashboard.data.total_pages_read}</Text>
-            </Tile>
-            <Tile tone="mint" eyebrow="Aktif gün" style={styles.stat}>
-              <Text style={styles.statValue}>{dashboard.data.active_days}</Text>
-            </Tile>
-            <Tile tone="peach" eyebrow="Seri" style={styles.stat}>
-              <Text style={styles.statValue}>{dashboard.data.current_streak}</Text>
-            </Tile>
+        {level ? (
+          <View style={styles.level}>
+            <Text style={styles.levelText}>Seviye {level.number} · {level.name} · {gamification.data?.xp} XP</Text>
+            <Bar percent={level.progress_percent} label="Sonraki seviyeye ilerleme" />
           </View>
-        </>
-      ) : null}
+        ) : null}
+        {failure ? <Notice message={failure.message} /> : null}
 
-      <Button
-        label="Alıntılarım"
-        variant="secondary"
-        icon={<Feather name="bookmark" size={17} color={theme.ink} />}
-        onPress={() => router.push('/alintilar')}
-      />
+        {dashboard.data ? (
+          <>
+            <Goal goal={dashboard.data.goal} />
+            <View style={styles.stats}>
+              <Tile tone="lilac" eyebrow="Sayfa" style={styles.stat}>
+                <Text style={styles.statValue}>{dashboard.data.total_pages_read}</Text>
+              </Tile>
+              <Tile tone="mint" eyebrow="Aktif gün" style={styles.stat}>
+                <Text style={styles.statValue}>{dashboard.data.active_days}</Text>
+              </Tile>
+              <Tile tone="peach" eyebrow="Seri" style={styles.stat}>
+                <Text style={styles.statValue}>{dashboard.data.current_streak}</Text>
+              </Tile>
+            </View>
+            {focus.data?.total_minutes ? (
+              <Text style={styles.levelText}>Odak seanslarında toplam {focus.data.total_minutes} dakika okudun.</Text>
+            ) : null}
+          </>
+        ) : null}
 
-      {gamification.data ? <Badges badges={gamification.data.badges} /> : null}
-
-      <Card>
-        <Text style={styles.cardTitle}>Görünüm</Text>
-        <View style={styles.themes}>
-          {THEMES.map(({ value, label }) => (
-            <Pressable key={value} accessibilityRole="radio" accessibilityState={{ selected: preference === value }}
-              onPress={() => setPreference(value)}>
-              <Pill label={label} tone={preference === value ? 'active' : 'plain'} />
-            </Pressable>
-          ))}
-        </View>
-      </Card>
-
-      <Card>
-        <Text style={styles.cardTitle}>Gizlilik</Text>
-        <Text style={styles.cardText}>Verilerinin nasıl kullanıldığını gizlilik metninde bulabilirsin.</Text>
         <Button
-          label="Gizlilik metnini aç"
+          label="Alıntılarım"
           variant="secondary"
-          icon={<Feather name="external-link" size={17} color={theme.ink} />}
-          onPress={() => void Linking.openURL(`${API_URL}/privacy`)}
+          icon={<Feather name="bookmark" size={17} color={theme.ink} />}
+          onPress={() => router.push('/alintilar')}
         />
-      </Card>
 
-      <Button
-        label="Çıkış yap"
-        variant="quiet"
-        icon={<Feather name="log-out" size={17} color={theme.ink} />}
-        onPress={() => void signOut()}
-      />
+        {gamification.data ? <Badges badges={gamification.data.badges} /> : null}
 
-      <Card tone="danger">
-        <Text style={styles.cardTitle}>Hesabı sil</Text>
-        <Text style={styles.cardText}>
-          Hesabın, kitaplığın, notların ve alıntıların kalıcı olarak silinir. Bu işlem geri alınamaz.
-        </Text>
-        {error ? <Notice message={error} /> : null}
-        {confirming ? (
-          <View style={styles.confirmRow}>
-            <View style={styles.confirmItem}>
-              <Button label="Vazgeç" variant="secondary" onPress={() => setConfirming(false)} />
-            </View>
-            <View style={styles.confirmItem}>
-              <Button label="Kalıcı olarak sil" variant="danger" loading={busy} onPress={() => void deleteAccount()} />
-            </View>
-          </View>
-        ) : (
-          <Button label="Hesabımı sil" variant="danger" onPress={() => setConfirming(true)} />
-        )}
-      </Card>
-    </ScrollView>
+      </ScrollView>
+    </KeyboardSafe>
   )
 }
 
 const useStyles = makeStyles((theme) => ({
   flex: { flex: 1, backgroundColor: theme.bg },
-  page: { paddingHorizontal: space[4], gap: space[3] },
+  page: { ...contentWidth, paddingHorizontal: space[4], gap: space[3] },
+  head: { flexDirection: 'row', alignItems: 'center', gap: space[3] },
+  headText: { flex: 1 },
+  settings: {
+    width: 48, height: 48, borderRadius: radius.s, borderWidth: BORDER, borderColor: theme.lineStrong,
+    backgroundColor: theme.surface, alignItems: 'center', justifyContent: 'center',
+  },
+  pressed: { opacity: 0.82 },
   stats: { flexDirection: 'row', gap: space[2] },
   stat: { flex: 1, paddingHorizontal: space[3] },
   statValue: { fontFamily: fonts.displayExtra, fontSize: 24, color: theme.ink },
@@ -236,9 +184,7 @@ const useStyles = makeStyles((theme) => ({
   badgeEarned: { backgroundColor: theme.tileButter, borderColor: theme.gold },
   badgeName: { fontFamily: fonts.bodyMedium, fontSize: 12, color: theme.ink, textAlign: 'center' },
   badgeProgress: { fontFamily: fonts.body, fontSize: 12, color: theme.ink2 },
-  themes: { flexDirection: 'row', gap: space[2] },
   cardTitle: { fontFamily: fonts.display, fontSize: 17, color: theme.ink },
-  cardText: { fontFamily: fonts.body, fontSize: 14, color: theme.ink2, lineHeight: 20 },
   confirmRow: { flexDirection: 'row', gap: space[2] },
   confirmItem: { flex: 1 },
 }))
