@@ -105,6 +105,7 @@ describe('keepsSession', () => {
   it('sunucuya ulaşılamaması ya da sunucu hatası oturumu kapatmaz', () => {
     expect(keepsSession(new ApiError('bağlantı yok', 0))).toBe(true)
     expect(keepsSession(new ApiError('sunucu hatası', 503))).toBe(true)
+    expect(keepsSession(new ApiError('çok fazla istek', 429))).toBe(true)
   })
 
   it('reddedilen oturum ve askıya alınan hesap giriş ekranına döner', () => {

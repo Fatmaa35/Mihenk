@@ -101,14 +101,17 @@ class SupabaseAuthMixin:
 
 
     def close_session(self, access_token: str | None, refresh_token: str | None = None) -> None:
-        if not access_token:
+        def end(token: str) -> bool:
+            return self._request("POST", "/auth/v1/logout", token=token,
+                                 allow_statuses={401, 403}).is_success
+
+        if (access_token and end(access_token)) or not refresh_token:
             return
-        self._request(
-            "POST",
-            "/auth/v1/logout",
-            token=access_token,
-            allow_statuses={401, 403},
-        )
+        # Erişim anahtarının süresi dolmuş: yenileme anahtarı geçerli kalmasın.
+        renewed = self._request("POST", "/auth/v1/token", params={"grant_type": "refresh_token"},
+                                json_body={"refresh_token": refresh_token}, allow_statuses={400, 401, 403})
+        if renewed.is_success:
+            end(renewed.json()["access_token"])
 
 
     def user_role(self, user_id: str, access_token: str | None = None) -> str:

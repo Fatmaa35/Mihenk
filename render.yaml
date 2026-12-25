@@ -30,6 +30,9 @@ services:
         value: https://mihenk-web-production.onrender.com/
       - key: RATE_LIMIT_ENABLED
         value: "true"
+      # onrender.com trafiği Cloudflare'den geçer; kişinin adresi bu başlıktadır.
+      - key: CLIENT_IP_HEADER
+        value: cf-connecting-ip
       - key: ALLOW_REGISTRATION
         value: "true"
       - key: WEB_CONCURRENCY

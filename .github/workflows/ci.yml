@@ -81,6 +81,13 @@ jobs:
       - name: Frontend dependency audit
         run: npm audit --omit=dev --audit-level=high
         working-directory: frontend
+      - name: Mobile tests and dependency audit
+        run: |
+          npm ci
+          npx tsc --noEmit
+          npm test
+          npm audit --omit=dev --audit-level=high
+        working-directory: mobile
       - name: Generate frontend dependency inventory
         working-directory: frontend
         run: npm sbom --sbom-format cyclonedx --omit=dev > /tmp/sbom-frontend.json

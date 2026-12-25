@@ -214,7 +214,7 @@ def n8n_trigger_price_pipeline(payload: PricePipelineTrigger, background_tasks: 
     supplied = request.headers.get("x-pipeline-key", "")
     if not configured:
         raise HTTPException(status_code=503, detail="Pipeline webhook anahtarı yapılandırılmamış.")
-    if not secrets.compare_digest(supplied, configured):
+    if not secrets.compare_digest(supplied.encode(), configured.encode()):
         raise HTTPException(status_code=401, detail="Pipeline anahtarı geçersiz.")
     background_tasks.add_task(
         run_full_price_pipeline, repository, idempotency_key=payload.idempotency_key,

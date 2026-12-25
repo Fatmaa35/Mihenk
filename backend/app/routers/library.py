@@ -160,7 +160,7 @@ def list_my_quotes(
 @router.get("/books/isbn/{isbn}", response_model=ISBNBookLookupResponse)
 async def lookup_book_by_isbn(isbn: str) -> dict:
     clean_isbn = "".join(c for c in isbn if c.isdigit() or c.upper() == "X")
-    if not clean_isbn:
+    if len(clean_isbn) not in {10, 13}:
         raise HTTPException(status_code=400, detail="Geçersiz ISBN numarası.")
 
     if len(clean_isbn) == 13:

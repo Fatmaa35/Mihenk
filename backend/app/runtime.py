@@ -74,7 +74,7 @@ from app.services.ai.llm_factory import create_explainer
 from app.services.ai.llm_profiles import ASSISTANT_PROFILE, MATCHER_PROFILE
 from app.services.recommendations.recommendation_evaluation import run_evaluation
 from app.services.common import schema_guard, security_events
-from app.services.common.security import SecurityMiddleware
+from app.services.common.security import ClientAddressMiddleware, SecurityMiddleware
 from app.services.common.observability import ObservabilityMiddleware, metrics, recent_events
 from app.services.pricing.live_lookup import MANUAL_FRESH_FOR, LiveLookupBusy, idle_snapshot, live_lookups
 from app.services.pricing.price_forecasting import price_intelligence
@@ -104,6 +104,8 @@ app.add_middleware(
     strict_origin=settings.app_environment == "production",
 )
 app.add_middleware(ObservabilityMiddleware)
+# En dışta: sınırlar ve günlükler aynı, doğrulanmış adresi görür.
+app.add_middleware(ClientAddressMiddleware, header=settings.client_ip_header)
 repository = create_repository(settings)
 app.state.application_event_sink = repository.application_event
 repository.seed_books(ROOT / "data" / "books.json")
