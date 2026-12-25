@@ -4,6 +4,8 @@ import { Feather } from '@expo/vector-icons'
 import { useRouter } from 'expo-router'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import { api, API_URL } from '../src/api/client'
+import { useBootstrap } from '../src/api/library'
+import { clearFocusLog } from '../src/features/focus/useFocusLog'
 import { useSession } from '../src/session/SessionProvider'
 import { BackLink, Button, Card, Heading, Notice, Pill } from '../src/ui/components'
 import { makeStyles, useTheme, useThemePreference } from '../src/ui/ThemeProvider'
@@ -24,6 +26,7 @@ export default function AyarlarScreen() {
   const insets = useSafeAreaInsets()
   const router = useRouter()
   const { signOut } = useSession()
+  const userId = useBootstrap().data?.user.id
   const { preference, setPreference } = useThemePreference()
   const [confirming, setConfirming] = useState(false)
   const [busy, setBusy] = useState(false)
@@ -34,6 +37,8 @@ export default function AyarlarScreen() {
     setBusy(true)
     try {
       await api<void>('/me/account', { method: 'DELETE' })
+      // Telefondaki çalışma günlüğü de gider; silinemese bile hesap silinmiştir.
+      if (userId) await clearFocusLog(userId).catch(() => {})
       await signOut()
     } catch (caught) {
       setError(caught instanceof Error ? caught.message : 'Hesap silinemedi.')

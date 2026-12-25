@@ -13,6 +13,9 @@ import {
   Timer, createTimer, elapsed, finish, formatClock, hasStarted, isRunning,
   pause, remaining, reset, setMode, start, tick,
 } from '../../src/features/focus/timer'
+import { DailyGoal } from '../../src/features/focus/DailyGoal'
+import { KINDS, KIND_LABEL, Kind, TOPIC_MAX, record } from '../../src/features/focus/log'
+import { useFocusLog } from '../../src/features/focus/useFocusLog'
 import { FullScreenTimer } from '../../src/features/focus/FullScreenTimer'
 import { SCENES, Scene } from '../../src/features/focus/scenes'
 import { useScene } from '../../src/features/focus/useScene'
@@ -20,6 +23,37 @@ import { makeStyles, useTheme } from '../../src/ui/ThemeProvider'
 import { BORDER, contentWidth, fonts, radius, space } from '../../src/ui/theme'
 
 const SCENE_WIDTH = 84
+
+const TOPIC_QUESTION: Record<Exclude<Kind, 'reading'>, string> = {
+  study: 'Ne çalışıyorsun?', project: 'Hangi proje?', other: 'Ne yapıyorsun?',
+}
+
+/** Okuma dışındaki seansların konusu; yazmak zorunlu değil, son konular tek dokunuşla seçilir. */
+function TopicPicker({ kind, topic, recent, onChange }: {
+  kind: Exclude<Kind, 'reading'>
+  topic: string
+  recent: string[]
+  onChange: (topic: string) => void
+}) {
+  const styles = useStyles()
+  return (
+    <View style={styles.topic}>
+      <Field label={TOPIC_QUESTION[kind]} value={topic} onChangeText={onChange} maxLength={TOPIC_MAX}
+        placeholder="İsteğe bağlı" />
+      {recent.length > 0 ? (
+        <ScrollView horizontal showsHorizontalScrollIndicator={false} keyboardShouldPersistTaps="handled"
+          style={styles.pickerScroll} contentContainerStyle={styles.recent}>
+          {recent.map((item) => (
+            <Pressable key={item} accessibilityRole="radio" accessibilityState={{ selected: item === topic }}
+              onPress={() => onChange(item)}>
+              <Pill label={item} tone={item === topic ? 'active' : 'plain'} />
+            </Pressable>
+          ))}
+        </ScrollView>
+      ) : null}
+    </View>
+  )
+}
 
 function BookPicker({ books, selected, onSelect }: {
   books: LibraryBook[]
@@ -83,6 +117,9 @@ export default function OdakScreen() {
   const save = useFinishSession()
   const [timer, setTimer] = useState<Timer>(() => createTimer())
   const [bookId, setBookId] = useState<string | null>(null)
+  const [kind, setKind] = useState<Kind>('reading')
+  const [topic, setTopic] = useState('')
+  const { log, update: updateLog } = useFocusLog(bootstrap.data?.user.id)
   const [now, setNow] = useState(() => Date.now())
   const [finishing, setFinishing] = useState<{ minutes: number } | null>(null)
   const [endPage, setEndPage] = useState('')
@@ -138,6 +175,9 @@ export default function OdakScreen() {
     )
   }
 
+  const reading = kind === 'reading'
+  const subject = reading ? book?.title : topic.trim() || KIND_LABEL[kind]
+  const phaseLabel = timer.phase === 'break' ? 'Mola' : reading ? 'Okuma' : 'Çalışma'
   const running = isRunning(timer)
   const started = hasStarted(timer)
   const onBreak = timer.phase === 'break'
@@ -150,9 +190,22 @@ export default function OdakScreen() {
     setTimer(running ? pause(timer, at) : start(timer, at))
   }
 
-  const askPages = () => {
+  /** Süre telefondaki günlüğe yazılır; depo yazılamazsa kişiye söylenir. */
+  const logMinutes = (minutes: number) => {
+    updateLog((current) => record(current, kind, minutes, topic, new Date()))
+      .catch(() => setError('Süre telefona kaydedilemedi.'))
+  }
+
+  const finishSession = () => {
     const { minutes } = finish(timer, now)
-    if (minutes < 1) return setError('Kaydetmek için en az bir dakika okumalısın.')
+    if (minutes < 1) return setError(`Kaydetmek için en az bir dakika ${reading ? 'okumalısın' : 'çalışmalısın'}.`)
+    if (!reading) {
+      setError(null)
+      logMinutes(minutes)
+      setDone(`${subject}: ${minutes} dakika kaydedildi.`)
+      setTimer(reset(timer))
+      return
+    }
     if (!book) return setError('Önce bir kitap seç.')
     setError(null)
     setEndPage(String(book.current_page ?? 0))
@@ -176,6 +229,7 @@ export default function OdakScreen() {
       {
         onSuccess: () => {
           setDone(`${finishing.minutes} dakika, ${end - startPage} sayfa kaydedildi.`)
+          logMinutes(finishing.minutes)
           setFinishing(null)
           setTimer(reset(timer))
         },
@@ -194,20 +248,37 @@ export default function OdakScreen() {
         ]}
         keyboardShouldPersistTaps="handled"
       >
-        <Heading title="Odak" subtitle={started ? undefined : 'Kitabını ve ortamını seç, gerisini sayaca bırak.'} />
+        <Heading title="Odak" subtitle={started ? undefined : 'Ne yapacağını seç, gerisini sayaca bırak.'} />
 
-        {books.length === 0 ? (
+        {started ? null : (
+          <View style={styles.modes}>
+            {KINDS.map((item) => (
+              <Pressable key={item} accessibilityRole="radio" accessibilityState={{ selected: item === kind }}
+                onPress={() => { setError(null); setDone(null); setKind(item) }}>
+                <Pill label={KIND_LABEL[item]} tone={item === kind ? 'active' : 'plain'} />
+              </Pressable>
+            ))}
+          </View>
+        )}
+
+        {reading && books.length === 0 ? (
           <Card>
             <Empty
               title="Okuduğun bir kitap yok"
-              description="Odak seansı başlatmak için önce bir kitabı “okuyorum” rafına al."
+              description="Bir kitabı “okuyorum” rafına al ya da yukarıdan Ders veya Proje seç."
             />
           </Card>
         ) : (
           <>
             {started ? null : (
             <>
-            <BookPicker books={books} selected={book} onSelect={(item) => setBookId(item.id)} />
+            {kind === 'reading'
+              ? <BookPicker books={books} selected={book} onSelect={(item) => setBookId(item.id)} />
+              : <TopicPicker kind={kind} topic={topic} recent={log.topics} onChange={setTopic} />}
+
+            <DailyGoal log={log} onChange={(change) => {
+              updateLog(change).catch(() => setError('Hedef telefona kaydedilemedi.'))
+            }} />
 
             <View style={styles.modes}>
               {(['pomodoro', 'stopwatch'] as const).map((mode) => (
@@ -244,16 +315,16 @@ export default function OdakScreen() {
                 style={styles.expand}>
                 <Feather name="maximize-2" size={20} color="#FFFFFF" />
               </Pressable>
-              <Text style={styles.phase}>{onBreak ? 'Mola' : 'Okuma'}</Text>
+              <Text style={styles.phase}>{phaseLabel}</Text>
               <Text style={styles.clock} maxFontSizeMultiplier={1.2}>{formatClock(display)}</Text>
-              <Text style={styles.clockBook} numberOfLines={1}>{book?.title}</Text>
+              <Text style={styles.clockBook} numberOfLines={1}>{subject}</Text>
               {timer.cycles > 0 ? (
                 <Text style={styles.cycles}>{timer.cycles} tur tamamlandı</Text>
               ) : null}
             </View>
 
             <FullScreenTimer visible={fullScreen} scene={scene} clock={formatClock(display)}
-              phase={onBreak ? 'Mola' : 'Okuma'} onBreak={onBreak} title={book?.title} running={running} started={started}
+              phase={phaseLabel} onBreak={onBreak} title={subject} running={running} started={started}
               soundOn={soundOn} onToggle={toggleTimer} onToggleSound={toggleSound} onClose={() => setFullScreen(false)} />
 
             {error ? <Notice message={error} /> : null}
@@ -287,7 +358,7 @@ export default function OdakScreen() {
                   icon={<Feather name={running ? 'pause' : 'play'} size={18} color={theme.accentInk} />}
                   onPress={toggleTimer}
                 />
-                {started ? <Button label="Okumayı bitir" variant="secondary" onPress={askPages} /> : null}
+                {started ? <Button label={reading ? 'Okumayı bitir' : 'Çalışmayı bitir'} variant="secondary" onPress={finishSession} /> : null}
                 {started && !running ? (
                   <Button label="Sıfırla" variant="quiet" onPress={() => { setError(null); setTimer(reset(timer)) }} />
                 ) : null}
@@ -315,6 +386,8 @@ const useStyles = makeStyles((theme) => ({
   },
   pickerItemActive: { borderColor: theme.lineStrong, backgroundColor: theme.surface },
   pickerTitle: { fontFamily: fonts.bodyMedium, fontSize: 12, color: theme.ink, textAlign: 'center' },
+  topic: { gap: space[1] },
+  recent: { gap: space[1], paddingRight: space[4] },
   modes: { flexDirection: 'row', flexWrap: 'wrap', gap: space[2] },
   clockCard: {
     backgroundColor: theme.clock, borderRadius: radius.l, borderWidth: BORDER, borderColor: theme.lineStrong,

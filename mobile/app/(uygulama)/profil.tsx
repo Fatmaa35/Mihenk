@@ -4,9 +4,11 @@ import { Feather } from '@expo/vector-icons'
 import { useRouter } from 'expo-router'
 import { useBootstrap } from '../../src/api/library'
 import {
-  Badge, ReadingDashboard, useGamification, useReadingDashboard, useUpdateReadingGoal,
+  Badge, ReadingDashboard, useGamification, useReadingDashboard, useUpdateReadingGoal, useWeeklySummary,
 } from '../../src/api/profile'
 import { useReadingStats } from '../../src/api/reading'
+import { weekMinutes, weekSummary } from '../../src/features/focus/log'
+import { useFocusLog } from '../../src/features/focus/useFocusLog'
 import { Bar, Button, Card, Field, Heading, LoadError, Loading, Notice, Tile, KeyboardSafe } from '../../src/ui/components'
 import { makeStyles, useTheme } from '../../src/ui/ThemeProvider'
 import { BORDER, contentWidth, fonts, radius, space } from '../../src/ui/theme'
@@ -87,6 +89,8 @@ export default function ProfilScreen() {
   const dashboard = useReadingDashboard()
   const gamification = useGamification()
   const focus = useReadingStats()
+  const weekly = useWeeklySummary()
+  const { log } = useFocusLog(bootstrap.data?.user.id)
 
   if (bootstrap.isPending) return <Loading />
   if (!bootstrap.data) {
@@ -97,6 +101,9 @@ export default function ProfilScreen() {
   }
 
   const level = gamification.data?.level
+  // Okuma sunucudan gelir ki web'deki seanslar da sayılsın; ders ve proje telefondadır.
+  const own = weekMinutes(log, new Date())
+  const week = weekSummary({ ...own, reading: weekly.data?.minutes_read ?? own.reading })
   const failure = bootstrap.error ?? dashboard.error ?? gamification.error
 
   return (
@@ -142,6 +149,8 @@ export default function ProfilScreen() {
             ) : null}
           </>
         ) : null}
+
+        {week ? <Text style={styles.levelText}>Bu hafta: {week}.</Text> : null}
 
         <Button
           label="Alıntılarım"
