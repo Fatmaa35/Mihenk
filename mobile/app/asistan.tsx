@@ -1,13 +1,15 @@
 import { ComponentRef, useRef, useState } from 'react'
 import {
-  KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, View,
+  KeyboardAvoidingView, Platform, Pressable, ScrollView, Text, TextInput, View,
 } from 'react-native'
 import { Feather } from '@expo/vector-icons'
 import { useRouter } from 'expo-router'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import { ChatMessage, useAssistant } from '../src/api/discover'
+import { useReportAnswer } from '../src/api/report'
 import { Notice, Pill } from '../src/ui/components'
-import { BORDER, fonts, radius, space, theme } from '../src/ui/theme'
+import { makeStyles, useTheme } from '../src/ui/ThemeProvider'
+import { BORDER, fonts, radius, space } from '../src/ui/theme'
 
 const OPENERS = [
   'Kitaplığımda ne var?',
@@ -15,7 +17,46 @@ const OPENERS = [
   'Yarım bıraktıklarımdan hangisine döneyim?',
 ]
 
+/** Play Store, yapay zekâ yanıtlarının uygulama içinden bildirilebilmesini istiyor. */
+function ReportButton({ question, answer, sessionId }: { question: string; answer: string; sessionId: string | null }) {
+  const styles = useStyles()
+  const theme = useTheme()
+  const report = useReportAnswer()
+  const [asking, setAsking] = useState(false)
+
+  if (report.isSuccess) {
+    return <Text style={styles.reportText} accessibilityRole="alert">Teşekkürler, yanıt bize ulaştı.</Text>
+  }
+  if (!asking) {
+    return (
+      <Pressable accessibilityRole="button" accessibilityLabel="Bu yanıtı bildir"
+        onPress={() => setAsking(true)} style={styles.reportAction}>
+        <Feather name="flag" size={14} color={theme.ink2} />
+        <Text style={styles.reportText}>Bildir</Text>
+      </Pressable>
+    )
+  }
+  return (
+    <View>
+      <Text style={styles.reportText}>
+        {report.isError ? report.error.message : 'Bu yanıt ve sorun, incelemek üzere bize gönderilsin mi?'}
+      </Text>
+      <View style={styles.reportRow}>
+        <Pressable accessibilityRole="button" disabled={report.isPending} style={styles.reportAction}
+          onPress={() => report.mutate({ question, answer, sessionId })}>
+          <Text style={styles.reportStrong}>{report.isPending ? 'Gönderiliyor…' : report.isError ? 'Tekrar dene' : 'Gönder'}</Text>
+        </Pressable>
+        <Pressable accessibilityRole="button" disabled={report.isPending} style={styles.reportAction}
+          onPress={() => { report.reset(); setAsking(false) }}>
+          <Text style={styles.reportText}>Vazgeç</Text>
+        </Pressable>
+      </View>
+    </View>
+  )
+}
+
 function Bubble({ message }: { message: ChatMessage }) {
+  const styles = useStyles()
   const mine = message.role === 'user'
   return (
     <View style={[styles.bubble, mine ? styles.mine : styles.theirs]}>
@@ -26,6 +67,8 @@ function Bubble({ message }: { message: ChatMessage }) {
 
 /** Kitap asistanı: kitaplık soruları, okuma istatistikleri ve öneriler. */
 export default function AsistanScreen() {
+  const styles = useStyles()
+  const theme = useTheme()
   const insets = useSafeAreaInsets()
   const router = useRouter()
   const assistant = useAssistant()
@@ -88,7 +131,15 @@ export default function AsistanScreen() {
           </View>
         ) : null}
 
-        {messages.map((message, index) => <Bubble key={index} message={message} />)}
+        {messages.map((message, index) => (
+          <View key={index} style={styles.message}>
+            <Bubble message={message} />
+            {message.role === 'assistant' ? (
+              <ReportButton question={messages[index - 1]?.content ?? ''} answer={message.content}
+                sessionId={sessionId.current} />
+            ) : null}
+          </View>
+        ))}
 
         {assistant.isPending ? (
           <View style={[styles.bubble, styles.theirs]}>
@@ -135,11 +186,11 @@ export default function AsistanScreen() {
   )
 }
 
-const styles = StyleSheet.create({
+const useStyles = makeStyles((theme) => ({
   flex: { flex: 1, backgroundColor: theme.bg },
   header: {
     paddingHorizontal: space[4], paddingBottom: space[2], gap: space[1],
-    backgroundColor: theme.surface, borderBottomWidth: BORDER, borderBottomColor: theme.line,
+    backgroundColor: theme.surface, borderBottomWidth: BORDER, borderBottomColor: theme.lineStrong,
   },
   back: { flexDirection: 'row', alignItems: 'center', gap: 2 },
   backLabel: { fontFamily: fonts.bodyBold, fontSize: 15, color: theme.accentSoftInk },
@@ -149,27 +200,32 @@ const styles = StyleSheet.create({
   introTitle: { fontFamily: fonts.display, fontSize: 20, color: theme.ink },
   introText: { fontFamily: fonts.body, fontSize: 15, color: theme.ink2, lineHeight: 21 },
   bubble: {
-    maxWidth: '88%', borderRadius: radius.m, borderWidth: BORDER, borderColor: theme.line,
+    maxWidth: '88%', borderRadius: radius.m, borderWidth: BORDER, borderColor: theme.lineStrong,
     paddingHorizontal: space[3], paddingVertical: space[3],
   },
   mine: { alignSelf: 'flex-end', backgroundColor: theme.accent },
   theirs: { alignSelf: 'flex-start', backgroundColor: theme.surface },
   bubbleText: { fontFamily: fonts.body, fontSize: 15, color: theme.ink, lineHeight: 21 },
   bubbleTextMine: { color: theme.accentInk },
+  message: { gap: space[1] },
+  reportRow: { flexDirection: 'row', gap: space[4] },
+  reportAction: { flexDirection: 'row', alignItems: 'center', gap: space[1], minHeight: 44, alignSelf: 'flex-start' },
+  reportText: { fontFamily: fonts.bodyMedium, fontSize: 13, color: theme.ink2 },
+  reportStrong: { fontFamily: fonts.bodyBold, fontSize: 13, color: theme.accentSoftInk },
   suggestions: { gap: space[2], alignItems: 'flex-start' },
   composer: {
     flexDirection: 'row', alignItems: 'center', gap: space[2],
     paddingHorizontal: space[4], paddingTop: space[2],
-    backgroundColor: theme.surface, borderTopWidth: BORDER, borderTopColor: theme.line,
+    backgroundColor: theme.surface, borderTopWidth: BORDER, borderTopColor: theme.lineStrong,
   },
   input: {
-    flex: 1, minHeight: 48, borderRadius: radius.s, borderWidth: BORDER, borderColor: theme.line,
+    flex: 1, minHeight: 48, borderRadius: radius.s, borderWidth: BORDER, borderColor: theme.lineStrong,
     paddingHorizontal: space[3], fontFamily: fonts.body, fontSize: 16, color: theme.ink,
     backgroundColor: theme.bg,
   },
   sendButton: {
-    width: 48, height: 48, borderRadius: radius.s, borderWidth: BORDER, borderColor: theme.line,
+    width: 48, height: 48, borderRadius: radius.s, borderWidth: BORDER, borderColor: theme.lineStrong,
     backgroundColor: theme.accent, alignItems: 'center', justifyContent: 'center',
   },
   sendDisabled: { opacity: 0.5 },
-})
+}))

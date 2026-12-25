@@ -1,8 +1,11 @@
 import { useState } from 'react'
+import { Feather } from '@expo/vector-icons'
 import {
-  ActivityIndicator, Image, Pressable, StyleSheet, Text, TextInput, TextInputProps, View, ViewStyle,
+  ActivityIndicator, Image, Pressable, Text, TextInput, TextInputProps, View, ViewStyle,
 } from 'react-native'
-import { BORDER, COVER_COLORS, SHADOW_OFFSET, fonts, radius, space, theme } from './theme'
+import { coverSource } from '../api/cover'
+import { makeStyles, useTheme } from './ThemeProvider'
+import { BORDER, COVER_COLORS, SHADOW_OFFSET, fonts, radius, space } from './theme'
 
 /**
  * Mihenk'in görsel dili: beyaz yüzey, iki piksel siyah çerçeve ve çerçevenin
@@ -14,6 +17,7 @@ export function Hard({ children, radius: r = radius.m, style }: {
   radius?: number
   style?: ViewStyle
 }) {
+  const theme = useTheme()
   return (
     <View style={[{ backgroundColor: theme.line, borderRadius: r }, style]}>
       <View style={{ transform: [{ translateX: -SHADOW_OFFSET }, { translateY: -SHADOW_OFFSET }] }}>
@@ -28,10 +32,52 @@ export function Card({ children, style, tone = 'surface' }: {
   style?: ViewStyle
   tone?: 'surface' | 'danger'
 }) {
+  const styles = useStyles()
   return (
     <Hard style={styles.hardSpacing}>
       <View style={[styles.card, tone === 'danger' && styles.cardDanger, style]}>{children}</View>
     </Hard>
+  )
+}
+
+/** Web'deki renkli özet kutusu; vurgu gerektirmeyen bilgiler için gölgesizdir. */
+export function Tile({ children, tone, eyebrow, style }: {
+  children: React.ReactNode
+  tone: 'mint' | 'lilac' | 'butter' | 'peach'
+  eyebrow?: string
+  style?: ViewStyle
+}) {
+  const styles = useStyles()
+  const theme = useTheme()
+  const color = { mint: theme.tileMint, lilac: theme.tileLilac, butter: theme.tileButter, peach: theme.tilePeach }[tone]
+  return (
+    <View style={[styles.tile, { backgroundColor: color }, style]}>
+      {eyebrow ? <Text style={styles.eyebrow}>{eyebrow}</Text> : null}
+      {children}
+    </View>
+  )
+}
+
+export function Bar({ percent, label }: { percent: number; label: string }) {
+  const styles = useStyles()
+  const value = Math.max(0, Math.min(100, Math.round(percent)))
+  return (
+    <View style={styles.bar} accessibilityRole="progressbar" accessibilityLabel={label}
+      accessibilityValue={{ min: 0, max: 100, now: value }}>
+      <View style={[styles.progressFill, { width: `${value}%` }]} />
+    </View>
+  )
+}
+
+/** Sekmelerin üstünde açılan sayfalar için geri bağlantısı. */
+export function BackLink({ label, onPress }: { label: string; onPress: () => void }) {
+  const styles = useStyles()
+  const theme = useTheme()
+  return (
+    <Pressable accessibilityRole="button" onPress={onPress} style={styles.back}>
+      <Feather name="chevron-left" size={20} color={theme.accentSoftInk} />
+      <Text style={styles.backLabel}>{label}</Text>
+    </Pressable>
   )
 }
 
@@ -43,6 +89,8 @@ export function Button({ label, onPress, loading, variant = 'primary', disabled,
   disabled?: boolean
   icon?: React.ReactNode
 }) {
+  const styles = useStyles()
+  const theme = useTheme()
   const inactive = disabled || loading
   const body = (
     <View style={[
@@ -80,6 +128,7 @@ export function Pill({ label, tone = 'soft', count }: {
   tone?: 'soft' | 'active' | 'plain'
   count?: number
 }) {
+  const styles = useStyles()
   return (
     <View style={[styles.pill, tone === 'soft' && styles.pillSoft, tone === 'active' && styles.pillActive]}>
       <Text style={[styles.pillLabel, tone === 'active' && styles.pillLabelActive]}>{label}</Text>
@@ -104,14 +153,12 @@ export function Cover({ title, url, isbn, size = 'm' }: {
   isbn?: string | null
   size?: 's' | 'm' | 'l'
 }) {
+  const styles = useStyles()
   const [broken, setBroken] = useState(false)
   const index = [...title].reduce((sum, letter) => sum + letter.charCodeAt(0), 0) % COVER_COLORS.length
   const box = size === 'l' ? styles.coverLarge : size === 's' ? styles.coverSmall : styles.coverMedium
   const label = size === 'l' ? styles.coverLabelLarge : size === 's' ? styles.coverLabelSmall : null
-  const digits = (isbn ?? '').replace(/[^0-9Xx]/g, '')
-  // `default=false` olmadan Open Library kapağı olmayan kitap için boş bir
-  // görsel döner; bu haliyle 404 verir ve karoya düşeriz.
-  const source = url || (digits ? `https://covers.openlibrary.org/b/isbn/${digits}-M.jpg?default=false` : null)
+  const source = coverSource(url, isbn)
 
   if (source && !broken) {
     return (
@@ -136,6 +183,7 @@ export function Cover({ title, url, isbn, size = 'm' }: {
 }
 
 export function Progress({ page, total }: { page: number; total: number }) {
+  const styles = useStyles()
   const percent = total > 0 ? Math.min(100, Math.round((page / total) * 100)) : 0
   return (
     <View style={styles.progressRow}>
@@ -149,6 +197,8 @@ export function Progress({ page, total }: { page: number; total: number }) {
 }
 
 export function Field({ label, hint, ...props }: { label: string; hint?: string } & TextInputProps) {
+  const styles = useStyles()
+  const theme = useTheme()
   return (
     <View style={styles.field}>
       <Text style={styles.fieldLabel}>{label}</Text>
@@ -164,6 +214,7 @@ export function Field({ label, hint, ...props }: { label: string; hint?: string 
 }
 
 export function Notice({ message, tone = 'error' }: { message: string; tone?: 'error' | 'info' }) {
+  const styles = useStyles()
   return (
     <View style={[styles.notice, tone === 'info' && styles.noticeInfo]} accessibilityRole="alert">
       <Text style={[styles.noticeText, tone === 'info' && styles.noticeTextInfo]}>{message}</Text>
@@ -172,6 +223,8 @@ export function Notice({ message, tone = 'error' }: { message: string; tone?: 'e
 }
 
 export function Loading({ label }: { label?: string }) {
+  const styles = useStyles()
+  const theme = useTheme()
   return (
     <View style={styles.loading}>
       <ActivityIndicator color={theme.accent} />
@@ -181,6 +234,7 @@ export function Loading({ label }: { label?: string }) {
 }
 
 export function Empty({ title, description }: { title: string; description?: string }) {
+  const styles = useStyles()
   return (
     <View style={styles.empty}>
       <Text style={styles.emptyTitle}>{title}</Text>
@@ -190,6 +244,7 @@ export function Empty({ title, description }: { title: string; description?: str
 }
 
 export function Heading({ title, subtitle }: { title: string; subtitle?: string }) {
+  const styles = useStyles()
   return (
     <View style={styles.heading}>
       <Text style={styles.headingTitle}>{title}</Text>
@@ -198,16 +253,28 @@ export function Heading({ title, subtitle }: { title: string; subtitle?: string 
   )
 }
 
-const styles = StyleSheet.create({
+const useStyles = makeStyles((theme) => ({
   hardSpacing: { marginRight: SHADOW_OFFSET, marginBottom: SHADOW_OFFSET },
   card: {
     backgroundColor: theme.surface, borderRadius: radius.m, borderWidth: BORDER,
-    borderColor: theme.line, padding: space[4], gap: space[2],
+    borderColor: theme.lineStrong, padding: space[4], gap: space[2],
   },
   cardDanger: { borderColor: theme.danger, backgroundColor: theme.dangerSoft },
 
+  tile: {
+    borderRadius: radius.l, borderWidth: BORDER, borderColor: theme.lineStrong,
+    padding: space[4], gap: space[2],
+  },
+  eyebrow: { fontFamily: fonts.bodyBold, fontSize: 13, color: theme.ink2 },
+  bar: {
+    height: 10, borderRadius: radius.pill, backgroundColor: theme.surface,
+    borderWidth: 1, borderColor: theme.lineStrong, overflow: 'hidden',
+  },
+  back: { flexDirection: 'row', alignItems: 'center', gap: 2, minHeight: 44, alignSelf: 'flex-start' },
+  backLabel: { fontFamily: fonts.bodyBold, fontSize: 15, color: theme.accentSoftInk },
+
   button: {
-    minHeight: 50, borderRadius: radius.s, borderWidth: BORDER, borderColor: theme.line,
+    minHeight: 50, borderRadius: radius.s, borderWidth: BORDER, borderColor: theme.lineStrong,
     alignItems: 'center', justifyContent: 'center', flexDirection: 'row', gap: space[2],
     paddingHorizontal: space[4], backgroundColor: theme.surface,
   },
@@ -225,7 +292,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: space[3], paddingVertical: 7, borderRadius: radius.pill,
   },
   pillSoft: { backgroundColor: theme.accentSoft },
-  pillActive: { backgroundColor: theme.surface, borderWidth: BORDER, borderColor: theme.line },
+  pillActive: { backgroundColor: theme.surface, borderWidth: BORDER, borderColor: theme.lineStrong },
   pillLabel: { fontFamily: fonts.bodyBold, fontSize: 14, color: theme.accentSoftInk },
   pillLabelActive: { color: theme.ink },
   pillCount: {
@@ -235,7 +302,8 @@ const styles = StyleSheet.create({
   pillCountLabel: { fontFamily: fonts.bodyBold, fontSize: 12, color: theme.accentSoftInk },
 
   cover: {
-    borderRadius: radius.xs, borderWidth: BORDER, borderColor: theme.line,
+    backgroundColor: theme.surface2,
+    borderRadius: radius.xs, borderWidth: BORDER, borderColor: theme.lineStrong,
     alignItems: 'center', justifyContent: 'center', padding: 4,
   },
   coverSmall: { width: 40, height: 56 },
@@ -256,7 +324,7 @@ const styles = StyleSheet.create({
   field: { gap: space[1] },
   fieldLabel: { fontFamily: fonts.bodyBold, fontSize: 14, color: theme.ink },
   input: {
-    minHeight: 50, borderRadius: radius.s, borderWidth: BORDER, borderColor: theme.line,
+    minHeight: 50, borderRadius: radius.s, borderWidth: BORDER, borderColor: theme.lineStrong,
     backgroundColor: theme.surface, paddingHorizontal: space[3],
     fontFamily: fonts.body, fontSize: 16, color: theme.ink,
   },
@@ -280,4 +348,4 @@ const styles = StyleSheet.create({
   heading: { gap: space[1] },
   headingTitle: { fontFamily: fonts.displayExtra, fontSize: 32, color: theme.ink, letterSpacing: -0.5 },
   headingSubtitle: { fontFamily: fonts.body, fontSize: 15, color: theme.ink2, lineHeight: 21 },
-})
+}))

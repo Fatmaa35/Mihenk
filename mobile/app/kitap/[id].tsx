@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react'
-import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native'
+import { Pressable, ScrollView, Text, View } from 'react-native'
 import { Feather } from '@expo/vector-icons'
 import { useLocalSearchParams, useRouter } from 'expo-router'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
@@ -11,9 +11,12 @@ import {
   Button, Card, Cover, Field, Loading, Notice, Pill, Progress,
 } from '../../src/ui/components'
 import { BookPrices } from '../../src/features/pricing/BookPrices'
-import { fonts, space, theme } from '../../src/ui/theme'
+import { makeStyles, useTheme } from '../../src/ui/ThemeProvider'
+import { fonts, space } from '../../src/ui/theme'
 
 export default function KitapScreen() {
+  const styles = useStyles()
+  const theme = useTheme()
   const { id } = useLocalSearchParams<{ id: string }>()
   const insets = useSafeAreaInsets()
   const router = useRouter()
@@ -76,7 +79,7 @@ export default function KitapScreen() {
     >
       <Pressable accessibilityRole="button" onPress={() => router.back()} style={styles.back}>
         <Feather name="chevron-left" size={20} color={theme.accentSoftInk} />
-        <Text style={styles.backLabel}>Kitaplık</Text>
+        <Text style={styles.backLabel}>Geri</Text>
       </Pressable>
 
       <View style={styles.header}>
@@ -135,7 +138,7 @@ export default function KitapScreen() {
   )
 }
 
-const styles = StyleSheet.create({
+const useStyles = makeStyles((theme) => ({
   flex: { flex: 1, backgroundColor: theme.bg },
   page: { paddingHorizontal: space[4], gap: space[3] },
   back: { flexDirection: 'row', alignItems: 'center', gap: 2, paddingVertical: space[1] },
@@ -147,4 +150,4 @@ const styles = StyleSheet.create({
   badgeRow: { flexDirection: 'row', marginTop: space[1] },
   cardTitle: { fontFamily: fonts.display, fontSize: 17, color: theme.ink },
   shelfRow: { flexDirection: 'row', flexWrap: 'wrap', gap: space[2] },
-})
+}))

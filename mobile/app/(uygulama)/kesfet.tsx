@@ -1,14 +1,14 @@
-import { useState } from 'react'
-import { Image, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native'
+import { useEffect, useRef, useState } from 'react'
+import { Image, Pressable, ScrollView, Text, View } from 'react-native'
 import { Feather } from '@expo/vector-icons'
-import { useRouter } from 'expo-router'
-import { useSafeAreaInsets } from 'react-native-safe-area-context'
+import { useLocalSearchParams, useRouter } from 'expo-router'
 import {
   DiscoveredBook, RecommendedBook, useAddRecommendation, useRecommendations,
 } from '../../src/api/discover'
 import { SHELVES, booksOnShelf, useBootstrap } from '../../src/api/library'
 import { Button, Card, Cover, Field, Heading, Notice, Pill } from '../../src/ui/components'
-import { BORDER, fonts, radius, space, theme } from '../../src/ui/theme'
+import { makeStyles, useTheme } from '../../src/ui/ThemeProvider'
+import { BORDER, fonts, radius, space } from '../../src/ui/theme'
 
 const WISHES = [
   'Yağmurlu bir akşam için kısa ve gizemli',
@@ -23,6 +23,7 @@ function Match({ book, shelfLabel, onAdd, adding }: {
   onAdd: () => void
   adding: boolean
 }) {
+  const styles = useStyles()
   return (
     <Card>
       <View style={styles.matchHead}>
@@ -44,18 +45,20 @@ function Match({ book, shelfLabel, onAdd, adding }: {
 }
 
 function Discovery({ book }: { book: DiscoveredBook }) {
+  const styles = useStyles()
   return (
     <Card>
       <Text style={styles.matchTitle}>{book.book_title}</Text>
       <Text style={styles.matchMeta}>{book.author} · {book.genre}</Text>
       <Text style={styles.reason}>{book.reasoning}</Text>
-      <Text style={styles.already}>Katalogda yok; kitap ekle sekmesinden elle ekleyebilirsin.</Text>
+      <Text style={styles.already}>Katalogda yok; Kitaplık'taki + düğmesiyle elle ekleyebilirsin.</Text>
     </Card>
   )
 }
 
 export default function KesfetScreen() {
-  const insets = useSafeAreaInsets()
+  const styles = useStyles()
+  const theme = useTheme()
   const router = useRouter()
   const bootstrap = useBootstrap()
   const ask = useRecommendations()
@@ -86,12 +89,21 @@ export default function KesfetScreen() {
     })
   }
 
+  // Bugün ekranındaki kutudan gelen istek; `an` aynı isteğin yeniden aranabilmesini sağlar.
+  const { istek, an } = useLocalSearchParams<{ istek?: string; an?: string }>()
+  const handled = useRef<string | undefined>(undefined)
+  useEffect(() => {
+    if (!istek || handled.current === an) return
+    handled.current = an
+    search(istek)
+  })
+
   return (
     <ScrollView
       style={styles.flex}
       contentContainerStyle={[
         styles.page,
-        { paddingTop: insets.top + space[3], paddingBottom: insets.bottom + space[6] },
+        { paddingTop: space[3], paddingBottom: space[6] },
       ]}
       keyboardShouldPersistTaps="handled"
     >
@@ -181,7 +193,7 @@ export default function KesfetScreen() {
   )
 }
 
-const styles = StyleSheet.create({
+const useStyles = makeStyles((theme) => ({
   flex: { flex: 1, backgroundColor: theme.bg },
   page: { paddingHorizontal: space[4], gap: space[3] },
   wishes: { gap: space[2] },
@@ -195,7 +207,7 @@ const styles = StyleSheet.create({
   assistant: {
     flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: space[2],
     backgroundColor: theme.accent, borderRadius: radius.pill, borderWidth: BORDER,
-    borderColor: theme.line, paddingVertical: space[3], marginTop: space[2],
+    borderColor: theme.lineStrong, paddingVertical: space[3], marginTop: space[2],
   },
   assistantLabel: { fontFamily: fonts.bodyBold, fontSize: 16, color: theme.accentInk },
   // Baykuş mor zeminde kaybolmasın diye beyaz bir dairenin içinde duruyor.
@@ -203,4 +215,4 @@ const styles = StyleSheet.create({
     width: 32, height: 32, resizeMode: 'contain',
     backgroundColor: theme.surface, borderRadius: 16,
   },
-})
+}))

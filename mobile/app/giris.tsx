@@ -1,13 +1,17 @@
 import { useState } from 'react'
-import { KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native'
+import { Ionicons } from '@expo/vector-icons'
+import { Image, KeyboardAvoidingView, Platform, ScrollView, Text, View } from 'react-native'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import { useSession } from '../src/session/SessionProvider'
 import { Button, Card, Field, Notice } from '../src/ui/components'
-import { fonts, space, theme } from '../src/ui/theme'
+import { makeStyles, useTheme } from '../src/ui/ThemeProvider'
+import { fonts, space } from '../src/ui/theme'
 
 type Mode = 'signin' | 'signup'
 
 export default function GirisScreen() {
+  const styles = useStyles()
+  const theme = useTheme()
   const { signIn, signUp } = useSession()
   const insets = useSafeAreaInsets()
   const [mode, setMode] = useState<Mode>('signin')
@@ -15,10 +19,12 @@ export default function GirisScreen() {
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
   const [error, setError] = useState<string | null>(null)
+  const [info, setInfo] = useState<string | null>(null)
   const [busy, setBusy] = useState(false)
 
   const submit = async () => {
     setError(null)
+    setInfo(null)
     if (mode === 'signup' && displayName.trim().length < 2) {
       return setError('Adını yazar mısın? En az iki harf olmalı.')
     }
@@ -35,6 +41,18 @@ export default function GirisScreen() {
     }
   }
 
+  // TODO: Google girişi sunucuda tanımlanınca burada başlatılacak.
+  const continueWithGoogle = () => {
+    setError(null)
+    setInfo('Google ile giriş henüz hazır değil. Şimdilik e-postanla devam edebilirsin.')
+  }
+
+  const switchMode = () => {
+    setMode(mode === 'signin' ? 'signup' : 'signin')
+    setError(null)
+    setInfo(null)
+  }
+
   return (
     <KeyboardAvoidingView style={styles.flex} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
       <ScrollView
@@ -45,6 +63,7 @@ export default function GirisScreen() {
         keyboardShouldPersistTaps="handled"
       >
         <View style={styles.header}>
+          <Image source={theme.dark ? require('../assets/logo-dark.webp') : require('../assets/logo.webp')} style={styles.logo} resizeMode="contain" accessible={false} />
           <Text style={styles.brand}>Mihenk</Text>
           <Text style={styles.tagline}>
             Okuduklarını takip et, ruh hâline göre öneri al, fiyatları izle.
@@ -52,7 +71,7 @@ export default function GirisScreen() {
         </View>
 
         <Card>
-          <Text style={styles.cardTitle}>{mode === 'signin' ? 'Giriş yap' : 'Hesap oluştur'}</Text>
+          <Text style={styles.cardTitle}>{mode === 'signin' ? 'Giriş yap' : 'Kayıt ol'}</Text>
           {mode === 'signup' && (
             <Field label="Adın" value={displayName} onChangeText={setDisplayName}
               autoCapitalize="words" autoComplete="name" textContentType="name" />
@@ -64,32 +83,38 @@ export default function GirisScreen() {
             autoComplete={mode === 'signin' ? 'current-password' : 'new-password'} />
           {error ? <Notice message={error} /> : null}
           <View style={styles.action}>
-            <Button label={mode === 'signin' ? 'Giriş yap' : 'Hesap oluştur'} onPress={() => void submit()} loading={busy} />
+            <Button label={mode === 'signin' ? 'Giriş yap' : 'Kayıt ol'} onPress={() => void submit()} loading={busy} />
           </View>
-          <Pressable
-            accessibilityRole="button"
-            onPress={() => { setMode(mode === 'signin' ? 'signup' : 'signin'); setError(null) }}
-          >
-            <Text style={styles.switch}>
-              {mode === 'signin' ? 'Hesabın yok mu? Hesap oluştur' : 'Hesabın var mı? Giriş yap'}
-            </Text>
-          </Pressable>
+          <View style={styles.divider}>
+            <View style={styles.dividerLine} />
+            <Text style={styles.dividerLabel}>veya</Text>
+            <View style={styles.dividerLine} />
+          </View>
+          <Button label="Google ile devam et" variant="secondary" onPress={continueWithGoogle} disabled={busy}
+            icon={<Ionicons name="logo-google" size={19} color={theme.ink} />} />
+          {info ? <Notice message={info} tone="info" /> : null}
         </Card>
+
+        <View style={styles.footer}>
+          <Button variant="quiet" onPress={switchMode} disabled={busy}
+            label={mode === 'signin' ? 'Hesabınız yok mu? Kayıt ol' : 'Hesabınız var mı? Giriş yap'} />
+        </View>
       </ScrollView>
     </KeyboardAvoidingView>
   )
 }
 
-const styles = StyleSheet.create({
+const useStyles = makeStyles((theme) => ({
   flex: { flex: 1, backgroundColor: theme.bg },
-  page: { paddingHorizontal: space[4], gap: space[5] },
-  header: { gap: space[2] },
+  page: { flexGrow: 1, paddingHorizontal: space[4], gap: space[5] },
+  header: { gap: space[1], alignItems: 'center' },
+  logo: { width: 83, height: 96 },
   brand: { fontFamily: fonts.displayExtra, fontSize: 40, color: theme.ink, letterSpacing: -1 },
-  tagline: { fontFamily: fonts.body, fontSize: 16, color: theme.ink2, lineHeight: 23 },
+  tagline: { fontFamily: fonts.body, fontSize: 16, color: theme.ink2, lineHeight: 23, textAlign: 'center' },
   cardTitle: { fontFamily: fonts.display, fontSize: 20, color: theme.ink, marginBottom: space[1] },
   action: { marginTop: space[2] },
-  switch: {
-    textAlign: 'center', color: theme.accentSoftInk, fontFamily: fonts.bodyBold,
-    paddingVertical: space[2], fontSize: 15,
-  },
-})
+  divider: { flexDirection: 'row', alignItems: 'center', gap: space[3], marginVertical: space[2] },
+  dividerLine: { flex: 1, height: 1, backgroundColor: theme.lineSoft },
+  dividerLabel: { fontFamily: fonts.bodyMedium, fontSize: 14, color: theme.ink2 },
+  footer: { marginTop: 'auto' },
+}))

@@ -1,18 +1,19 @@
 import { useState } from 'react'
-import { FlatList, Pressable, RefreshControl, ScrollView, StyleSheet, Text, View } from 'react-native'
+import { FlatList, Pressable, RefreshControl, ScrollView, Text, View } from 'react-native'
 import { Feather } from '@expo/vector-icons'
 import { useRouter } from 'expo-router'
-import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import { SHELF_LABEL, SHELVES, booksOnShelf, useBootstrap } from '../../src/api/library'
 import type { LibraryBook, Shelf } from '../../src/api/types'
 import { Cover, Empty, Hard, Heading, Loading, Notice, Pill, Progress } from '../../src/ui/components'
-import { BORDER, SHADOW_OFFSET, fonts, radius, space, theme } from '../../src/ui/theme'
+import { makeStyles, useTheme } from '../../src/ui/ThemeProvider'
+import { BORDER, SHADOW_OFFSET, fonts, radius, space } from '../../src/ui/theme'
 
 function ShelfTabs({ value, onChange, counts }: {
   value: Shelf
   onChange: (shelf: Shelf) => void
   counts: Record<Shelf, number>
 }) {
+  const styles = useStyles()
   return (
     <ScrollView
       horizontal
@@ -39,6 +40,8 @@ function ShelfTabs({ value, onChange, counts }: {
 }
 
 function BookRow({ book }: { book: LibraryBook }) {
+  const styles = useStyles()
+  const theme = useTheme()
   const router = useRouter()
   return (
     <>
@@ -69,7 +72,9 @@ function BookRow({ book }: { book: LibraryBook }) {
 }
 
 export default function KitaplikScreen() {
-  const insets = useSafeAreaInsets()
+  const styles = useStyles()
+  const theme = useTheme()
+  const router = useRouter()
   const bootstrap = useBootstrap()
   const [shelf, setShelf] = useState<Shelf>('reading')
 
@@ -80,8 +85,16 @@ export default function KitaplikScreen() {
   const books = booksOnShelf(bootstrap.data, shelf)
 
   return (
-    <View style={[styles.page, { paddingTop: insets.top + space[3] }]}>
-      <Heading title="Kitaplığım" subtitle="Başladığın, sürdürdüğün ve bitirdiğin kitaplar tek yerde." />
+    <View style={[styles.page, { paddingTop: space[3] }]}>
+      <View style={styles.head}>
+        <View style={styles.headText}>
+          <Heading title="Kitaplığım" subtitle="Bütün rafların tek yerde." />
+        </View>
+        <Pressable accessibilityRole="button" accessibilityLabel="Kitap ekle"
+          onPress={() => router.push('/ekle')} style={({ pressed }) => [styles.add, pressed && styles.pressed]}>
+          <Feather name="plus" size={24} color={theme.accentInk} />
+        </Pressable>
+      </View>
       <ShelfTabs value={shelf} onChange={setShelf} counts={counts} />
       {bootstrap.isPending ? <Loading label="Kitaplığın geliyor…" /> : null}
       {bootstrap.isError ? <Notice message={(bootstrap.error as Error).message} /> : null}
@@ -99,7 +112,7 @@ export default function KitaplikScreen() {
           ListEmptyComponent={
             <Empty
               title={`${SHELF_LABEL[shelf]} rafı boş`}
-              description="Kitap ekle sekmesinden barkod okutarak ya da adıyla yazarak kitap ekleyebilirsin."
+              description="Yukarıdaki + düğmesinden barkod okutarak ya da adıyla yazarak kitap ekleyebilirsin."
             />
           }
         />
@@ -108,20 +121,27 @@ export default function KitaplikScreen() {
   )
 }
 
-const styles = StyleSheet.create({
+const useStyles = makeStyles((theme) => ({
   page: { flex: 1, backgroundColor: theme.bg, paddingHorizontal: space[4], gap: space[3] },
+  head: { flexDirection: 'row', alignItems: 'center', gap: space[3] },
+  headText: { flex: 1 },
+  add: {
+    width: 48, height: 48, borderRadius: radius.s, borderWidth: BORDER, borderColor: theme.lineStrong,
+    backgroundColor: theme.accent, alignItems: 'center', justifyContent: 'center',
+  },
   // Yatay listenin dikeyde büyümemesi için: esnek kapsayıcıda ScrollView
   // yoksa boş alanın tamamını kaplar ve raf listesi aşağı itilir.
   tabsScroll: { flexGrow: 0, flexShrink: 0 },
   tabs: { gap: space[2], paddingVertical: space[1], paddingRight: space[4], alignItems: 'center' },
-  list: { paddingTop: space[1], paddingBottom: space[6], gap: space[3] },
+  // Sert gölge kartı sola kaydırır; liste kenarında kırpılmasın.
+  list: { paddingLeft: SHADOW_OFFSET, paddingTop: space[1], paddingBottom: space[6], gap: space[3] },
   rowShadow: { marginRight: SHADOW_OFFSET, marginBottom: SHADOW_OFFSET },
   row: {
     flexDirection: 'row', alignItems: 'center', gap: space[3], backgroundColor: theme.surface,
-    borderRadius: radius.m, borderWidth: BORDER, borderColor: theme.line, padding: space[3],
+    borderRadius: radius.m, borderWidth: BORDER, borderColor: theme.lineStrong, padding: space[3],
   },
   rowText: { flex: 1, gap: space[1] },
   rowTitle: { fontFamily: fonts.display, fontSize: 17, color: theme.ink },
   rowAuthor: { fontFamily: fonts.body, fontSize: 14, color: theme.ink2 },
   pressed: { opacity: 0.85 },
-})
+}))

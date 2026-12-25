@@ -1,18 +1,23 @@
 import { useRef, useState } from 'react'
-import { Platform, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native'
+import { Platform, Pressable, ScrollView, Text, View } from 'react-native'
 import { Feather } from '@expo/vector-icons'
 import { CameraView, useCameraPermissions } from 'expo-camera'
+import { useRouter } from 'expo-router'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
-import { useAddByIsbn, useAddCustomBook } from '../../src/api/isbn'
-import { SHELF_LABEL } from '../../src/api/library'
-import type { Shelf } from '../../src/api/types'
-import { Button, Card, Field, Heading, Notice, Pill } from '../../src/ui/components'
-import { fonts, radius, space, theme } from '../../src/ui/theme'
+import { useAddByIsbn, useAddCustomBook } from '../src/api/isbn'
+import { SHELF_LABEL } from '../src/api/library'
+import type { Shelf } from '../src/api/types'
+import { BackLink, Button, Card, Field, Heading, Notice, Pill } from '../src/ui/components'
+import { makeStyles, useTheme } from '../src/ui/ThemeProvider'
+import { fonts, radius, space } from '../src/ui/theme'
 
 const ADDABLE: Shelf[] = ['reading', 'to_read']
 
 export default function EkleScreen() {
+  const styles = useStyles()
+  const theme = useTheme()
   const insets = useSafeAreaInsets()
+  const router = useRouter()
   const [permission, requestPermission] = useCameraPermissions()
   const [scanning, setScanning] = useState(false)
   const [shelf, setShelf] = useState<Shelf>('reading')
@@ -96,6 +101,7 @@ export default function EkleScreen() {
       ]}
       keyboardShouldPersistTaps="handled"
     >
+      <BackLink label="Geri" onPress={() => router.back()} />
       <Heading title="Kitap ekle" subtitle="Barkodu okut, gerisini Mihenk doldursun." />
 
       <View style={styles.shelfRow}>
@@ -139,7 +145,7 @@ export default function EkleScreen() {
   )
 }
 
-const styles = StyleSheet.create({
+const useStyles = makeStyles((theme) => ({
   flex: { flex: 1, backgroundColor: theme.bg },
   page: { paddingHorizontal: space[4], gap: space[3] },
   shelfRow: { flexDirection: 'row', gap: space[2] },
@@ -149,7 +155,7 @@ const styles = StyleSheet.create({
   camera: { flex: 1 },
   scannerFoot: {
     padding: space[4], gap: space[3], backgroundColor: theme.bg,
-    borderTopWidth: 2, borderTopColor: theme.line, borderTopLeftRadius: radius.l, borderTopRightRadius: radius.l,
+    borderTopWidth: 2, borderTopColor: theme.lineStrong, borderTopLeftRadius: radius.l, borderTopRightRadius: radius.l,
   },
   scannerHint: { textAlign: 'center', fontFamily: fonts.bodyMedium, color: theme.ink2 },
-})
+}))

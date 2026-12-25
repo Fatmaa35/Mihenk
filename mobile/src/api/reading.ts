@@ -1,6 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { api } from './client'
-import { keys } from './library'
+import { invalidateReading } from './library'
 import type { LibraryBook } from './types'
 
 export type ReadingStats = {
@@ -59,7 +59,7 @@ export function useFinishSession() {
       })
     },
     onSuccess: () => {
-      void client.invalidateQueries({ queryKey: keys.bootstrap })
+      void invalidateReading(client)
       void client.invalidateQueries({ queryKey: readingKeys.stats })
     },
   })

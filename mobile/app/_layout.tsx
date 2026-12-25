@@ -6,7 +6,7 @@ import { SafeAreaProvider } from 'react-native-safe-area-context'
 import { SessionProvider, useSession } from '../src/session/SessionProvider'
 import { Loading } from '../src/ui/components'
 import { useBrandFonts } from '../src/ui/fonts'
-import { theme } from '../src/ui/theme'
+import { ThemeProvider, useTheme } from '../src/ui/ThemeProvider'
 
 const client = new QueryClient({
   defaultOptions: { queries: { retry: 1, refetchOnWindowFocus: false } },
@@ -24,11 +24,23 @@ function Gate({ children }: { children: React.ReactNode }) {
   useEffect(() => {
     if (status === 'loading') return
     if (status === 'signed-out' && !onAuthScreen) router.replace('/giris')
-    if (status === 'signed-in' && onAuthScreen) router.replace('/(uygulama)/kitaplik')
+    if (status === 'signed-in' && onAuthScreen) router.replace('/(uygulama)/bugun')
   }, [status, onAuthScreen, router])
 
   if (status === 'loading') return <Loading label="Mihenk açılıyor…" />
   return <>{children}</>
+}
+
+function Screens() {
+  const theme = useTheme()
+  return (
+    <>
+      <StatusBar style={theme.dark ? 'light' : 'dark'} />
+      <Gate>
+        <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: theme.bg } }} />
+      </Gate>
+    </>
+  )
 }
 
 export default function RootLayout() {
@@ -37,14 +49,13 @@ export default function RootLayout() {
 
   return (
     <SafeAreaProvider>
-      <QueryClientProvider client={client}>
-        <SessionProvider>
-          <StatusBar style="dark" />
-          <Gate>
-            <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: theme.bg } }} />
-          </Gate>
-        </SessionProvider>
-      </QueryClientProvider>
+      <ThemeProvider>
+        <QueryClientProvider client={client}>
+          <SessionProvider>
+            <Screens />
+          </SessionProvider>
+        </QueryClientProvider>
+      </ThemeProvider>
     </SafeAreaProvider>
   )
 }

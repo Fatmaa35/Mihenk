@@ -1,6 +1,6 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { api } from './client'
-import { keys } from './library'
+import { invalidateReading } from './library'
 import type { Shelf } from './types'
 
 export type IsbnBook = {
@@ -47,7 +47,7 @@ export function useAddByIsbn() {
       }
       return found
     },
-    onSuccess: () => client.invalidateQueries({ queryKey: keys.bootstrap }),
+    onSuccess: () => invalidateReading(client),
   })
 }
 
@@ -63,6 +63,6 @@ export function useAddCustomBook() {
           total_pages: book.total_pages ?? null,
         }),
       }),
-    onSuccess: () => client.invalidateQueries({ queryKey: keys.bootstrap }),
+    onSuccess: () => invalidateReading(client),
   })
 }

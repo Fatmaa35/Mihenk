@@ -8,6 +8,7 @@ module.exports = {
   testEnvironment: 'node',
   testMatch: ['**/src/**/*.test.ts'],
   moduleNameMapper: {
+    '\\.(webp|wav)$': '<rootDir>/src/test/mocks/asset.ts',
     '^expo-secure-store$': '<rootDir>/src/test/mocks/expo-secure-store.ts',
     '^expo-constants$': '<rootDir>/src/test/mocks/expo-constants.ts',
     '^react-native$': '<rootDir>/src/test/mocks/react-native.ts',

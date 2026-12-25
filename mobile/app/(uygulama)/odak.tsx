@@ -1,9 +1,8 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
-import { AppState, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native'
+import { AppState, Image, Pressable, ScrollView, Text, View } from 'react-native'
 import { Feather } from '@expo/vector-icons'
 import * as Haptics from 'expo-haptics'
 import { useKeepAwake } from 'expo-keep-awake'
-import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import { booksOnShelf, useBootstrap } from '../../src/api/library'
 import { useFinishSession, useReadingStats } from '../../src/api/reading'
 import type { LibraryBook } from '../../src/api/types'
@@ -14,13 +13,17 @@ import {
   Timer, createTimer, elapsed, finish, focusedMinutes, formatClock, isRunning,
   pause, remaining, reset, setMode, start, tick,
 } from '../../src/features/focus/timer'
-import { BORDER, fonts, radius, space, theme } from '../../src/ui/theme'
+import { SCENES, Scene } from '../../src/features/focus/scenes'
+import { useScene } from '../../src/features/focus/useScene'
+import { makeStyles, useTheme } from '../../src/ui/ThemeProvider'
+import { BORDER, fonts, radius, space } from '../../src/ui/theme'
 
 function BookPicker({ books, selected, onSelect }: {
   books: LibraryBook[]
   selected: LibraryBook | undefined
   onSelect: (book: LibraryBook) => void
 }) {
+  const styles = useStyles()
   return (
     <ScrollView horizontal showsHorizontalScrollIndicator={false}
       style={styles.pickerScroll} contentContainerStyle={styles.picker}>
@@ -44,7 +47,32 @@ function BookPicker({ books, selected, onSelect }: {
   )
 }
 
+function ScenePicker({ selected, onSelect }: { selected: Scene; onSelect: (id: string) => void }) {
+  const styles = useStyles()
+  return (
+    <View style={styles.sceneSection}>
+      <Text style={styles.cardTitle}>Ortam</Text>
+      <ScrollView horizontal showsHorizontalScrollIndicator={false}
+        style={styles.pickerScroll} contentContainerStyle={styles.picker}>
+        {SCENES.map((scene) => {
+          const active = scene.id === selected.id
+          return (
+            <Pressable key={scene.id} accessibilityRole="radio" accessibilityState={{ selected: active }}
+              accessibilityLabel={scene.label} onPress={() => onSelect(scene.id)} style={styles.scene}>
+              <View style={[styles.sceneThumb, active && styles.sceneThumbActive]}>
+                {scene.image ? <Image source={scene.image} style={styles.sceneImage} /> : null}
+              </View>
+              <Text style={[styles.sceneLabel, active && styles.sceneLabelActive]} numberOfLines={2}>{scene.label}</Text>
+            </Pressable>
+          )
+        })}
+      </ScrollView>
+    </View>
+  )
+}
+
 function Stats() {
+  const styles = useStyles()
   const stats = useReadingStats()
   if (!stats.data) return null
   const speed = stats.data.average_reading_speed_pages_per_min
@@ -75,7 +103,8 @@ function Stats() {
 }
 
 export default function OdakScreen() {
-  const insets = useSafeAreaInsets()
+  const styles = useStyles()
+  const theme = useTheme()
   const bootstrap = useBootstrap()
   const save = useFinishSession()
   const [timer, setTimer] = useState<Timer>(() => createTimer())
@@ -88,6 +117,9 @@ export default function OdakScreen() {
   const phase = useRef(timer.phase)
 
   useKeepAwake()
+
+  // Molada ses susar; böylece mola ekrana bakmadan da anlaşılır.
+  const { scene, selectScene, soundOn, toggleSound } = useScene(isRunning(timer) && timer.phase !== 'break')
 
   const books = booksOnShelf(bootstrap.data, 'reading')
   const book = useMemo(
@@ -167,7 +199,7 @@ export default function OdakScreen() {
       style={styles.flex}
       contentContainerStyle={[
         styles.page,
-        { paddingTop: insets.top + space[3], paddingBottom: insets.bottom + space[6] },
+        { paddingTop: space[3], paddingBottom: space[6] },
       ]}
       keyboardShouldPersistTaps="handled"
     >
@@ -202,6 +234,18 @@ export default function OdakScreen() {
           </View>
 
           <View style={[styles.clockCard, onBreak && styles.clockCardBreak]}>
+            {scene.image ? (
+              <View style={styles.clockBackdrop}>
+                <Image source={scene.image} style={styles.sceneImage} resizeMode="cover" accessible={false} />
+                <View style={[styles.clockBackdrop, styles.clockShade]} />
+              </View>
+            ) : null}
+            {scene.sound ? (
+              <Pressable accessibilityRole="switch" accessibilityState={{ checked: soundOn }}
+                accessibilityLabel="Ortam sesi" onPress={toggleSound} style={styles.sound}>
+                <Feather name={soundOn ? 'volume-2' : 'volume-x'} size={20} color="#FFFFFF" />
+              </Pressable>
+            ) : null}
             <Text style={styles.phase}>{onBreak ? 'Mola' : 'Okuma'}</Text>
             <Text style={styles.clock}>{formatClock(display)}</Text>
             <Text style={styles.clockBook} numberOfLines={1}>{book?.title}</Text>
@@ -252,6 +296,8 @@ export default function OdakScreen() {
             </View>
           )}
 
+          <ScenePicker selected={scene} onSelect={selectScene} />
+
           {book?.total_pages ? (
             <Card>
               <Text style={styles.cardTitle}>{book.title}</Text>
@@ -266,7 +312,7 @@ export default function OdakScreen() {
   )
 }
 
-const styles = StyleSheet.create({
+const useStyles = makeStyles((theme) => ({
   flex: { flex: 1, backgroundColor: theme.bg },
   page: { paddingHorizontal: space[4], gap: space[3] },
   pickerScroll: { flexGrow: 0, flexShrink: 0 },
@@ -275,14 +321,32 @@ const styles = StyleSheet.create({
     width: 104, padding: space[2], gap: space[1], alignItems: 'center',
     borderRadius: radius.s, borderWidth: BORDER, borderColor: 'transparent',
   },
-  pickerItemActive: { borderColor: theme.line, backgroundColor: theme.surface },
+  pickerItemActive: { borderColor: theme.lineStrong, backgroundColor: theme.surface },
   pickerTitle: { fontFamily: fonts.bodyMedium, fontSize: 12, color: theme.ink, textAlign: 'center' },
   modes: { flexDirection: 'row', gap: space[2] },
   clockCard: {
-    backgroundColor: theme.ink, borderRadius: radius.l, borderWidth: BORDER, borderColor: theme.line,
+    backgroundColor: theme.clock, borderRadius: radius.l, borderWidth: BORDER, borderColor: theme.lineStrong,
     paddingVertical: space[6], paddingHorizontal: space[4], alignItems: 'center', gap: space[1],
+    overflow: 'hidden',
   },
-  clockCardBreak: { backgroundColor: theme.accent },
+  clockCardBreak: { backgroundColor: theme.accentStrong },
+  clockBackdrop: { position: 'absolute', top: 0, left: 0, right: 0, bottom: 0 },
+  // Fotoğraf ne kadar açık olursa olsun beyaz sayaç okunur kalsın.
+  clockShade: { backgroundColor: '#0B0B1099' },
+  sound: {
+    position: 'absolute', top: space[2], right: space[2], width: 44, height: 44,
+    alignItems: 'center', justifyContent: 'center', zIndex: 1,
+  },
+  sceneSection: { gap: space[1] },
+  scene: { width: 84, gap: space[1], alignItems: 'center' },
+  sceneThumb: {
+    width: 84, height: 60, borderRadius: radius.s, borderWidth: BORDER, borderColor: theme.lineSoft,
+    backgroundColor: theme.clock, overflow: 'hidden',
+  },
+  sceneThumbActive: { borderColor: theme.accent, borderWidth: 3 },
+  sceneImage: { width: '100%', height: '100%' },
+  sceneLabel: { fontFamily: fonts.bodyMedium, fontSize: 12, color: theme.ink2, textAlign: 'center' },
+  sceneLabelActive: { fontFamily: fonts.bodyBold, color: theme.ink },
   phase: { fontFamily: fonts.bodyBold, fontSize: 13, color: '#FFFFFFB0', letterSpacing: 1.2, textTransform: 'uppercase' },
   clock: { fontFamily: fonts.displayExtra, fontSize: 64, color: '#FFFFFF', letterSpacing: -2 },
   clockBook: { fontFamily: fonts.bodyMedium, fontSize: 15, color: '#FFFFFFD0' },
@@ -299,4 +363,4 @@ const styles = StyleSheet.create({
   },
   statValue: { fontFamily: fonts.displayExtra, fontSize: 22, color: theme.ink },
   statLabel: { fontFamily: fonts.bodyMedium, fontSize: 12, color: theme.ink2 },
-})
+}))
