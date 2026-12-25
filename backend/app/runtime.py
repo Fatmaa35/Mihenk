@@ -154,6 +154,7 @@ services = CatalogServices()
 app.state.services = services
 STATIC_DIR = Path(__file__).parent / "static"
 PRIVACY_PAGE = STATIC_DIR / "privacy.html"
+ACCOUNT_DELETION_PAGE = STATIC_DIR / "account-deletion.html"
 app.mount("/static", StaticFiles(directory=STATIC_DIR), name="static")
 ACCESS_COOKIE = "book_access_token"
 REFRESH_COOKIE = "book_refresh_token"
