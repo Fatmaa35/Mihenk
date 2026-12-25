@@ -12,6 +12,7 @@ class SQLitePricingMixin:
             placeholders = ",".join("?" for _ in retailer_ids)
             query += f" WHERE retailer_id IN ({placeholders})"
             values.extend(retailer_ids)
+        query += " ORDER BY checked_at"
         with self.connect() as connection:
             return [row["product_url"] for row in connection.execute(query, values)]
 

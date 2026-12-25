@@ -18,6 +18,7 @@ def main() -> None:
     parser.add_argument("--max-candidates", type=int, default=5)
     parser.add_argument("--skip-existing-refresh", action="store_true")
     parser.add_argument("--discover-books", type=int, default=0)
+    parser.add_argument("--max-minutes", type=float, default=45)
     parser.add_argument("--idempotency-key")
     parser.add_argument("--orchestrator", default="cli", choices=("cli", "n8n", "cron", "admin"))
     args = parser.parse_args()
@@ -28,6 +29,7 @@ def main() -> None:
         limit=min(max(args.limit, 1), 500), retailer_ids=args.retailers,
         delay=max(args.delay, 0), max_candidates=min(max(args.max_candidates, 1), 20),
         discover_books=min(max(args.discover_books, 0), 200),
+        max_minutes=max(args.max_minutes, 1),
         refresh_existing=not args.skip_existing_refresh,
     )
     print(json.dumps(report, ensure_ascii=False, indent=2))
