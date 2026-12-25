@@ -1,11 +1,12 @@
-import { useEffect } from 'react'
-import { Stack, useRouter, useSegments } from 'expo-router'
+import { useEffect, useMemo } from 'react'
+import { DefaultTheme, Stack, ThemeProvider as NavigationTheme, useRouter, useSegments } from 'expo-router'
 import { StatusBar } from 'expo-status-bar'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { SafeAreaProvider } from 'react-native-safe-area-context'
 import { SessionProvider, useSession } from '../src/session/SessionProvider'
 import { Loading } from '../src/ui/components'
 import { useBrandFonts } from '../src/ui/fonts'
+import { useReducedMotion } from '../src/ui/useReducedMotion'
 import { ThemeProvider, useTheme } from '../src/ui/ThemeProvider'
 
 const client = new QueryClient({
@@ -33,13 +34,24 @@ function Gate({ children }: { children: React.ReactNode }) {
 
 function Screens() {
   const theme = useTheme()
+  const still = useReducedMotion()
+  // Geçişte iki sayfanın arasından görünen zemin de temadan gelir; koyu temada beyaz parlamaz.
+  const navigation = useMemo(() => ({
+    ...DefaultTheme, dark: theme.dark, colors: { ...DefaultTheme.colors, background: theme.bg, card: theme.bg },
+  }), [theme])
   return (
-    <>
+    <NavigationTheme value={navigation}>
       <StatusBar style={theme.dark ? 'light' : 'dark'} />
       <Gate>
-        <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: theme.bg } }} />
+        <Stack screenOptions={{
+          headerShown: false, contentStyle: { backgroundColor: theme.bg },
+          animation: still ? 'none' : 'ios_from_right',
+        }}>
+          <Stack.Screen name="giris" options={{ animation: still ? 'none' : 'fade' }} />
+          <Stack.Screen name="(uygulama)" options={{ animation: still ? 'none' : 'fade' }} />
+        </Stack>
       </Gate>
-    </>
+    </NavigationTheme>
   )
 }
 

@@ -1,8 +1,9 @@
 import { Feather } from '@expo/vector-icons'
 import { Tabs } from 'expo-router'
-import { Text, View } from 'react-native'
+import { Easing, Text, View } from 'react-native'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import { useTheme } from '../../src/ui/ThemeProvider'
+import { useReducedMotion } from '../../src/ui/useReducedMotion'
 import { fonts, radius } from '../../src/ui/theme'
 
 /** Web'deki alt çubuğun karşılığı: etkin sekmenin simgesi leylak bir hapın içinde. */
@@ -21,11 +22,17 @@ function TabIcon({ name, focused }: { name: keyof typeof Feather.glyphMap; focus
 export default function AppTabs() {
   const theme = useTheme()
   const insets = useSafeAreaInsets()
+  const still = useReducedMotion()
 
   return (
     <Tabs
       screenOptions={{
         headerShown: false,
+        // Sekme değişince içerik hafifçe kayarak belirir; hareketi azaltan ayarda anında değişir.
+        ...(still ? { animation: 'none' as const } : {
+          animation: 'shift' as const,
+          transitionSpec: { animation: 'timing' as const, config: { duration: 220, easing: Easing.out(Easing.cubic) } },
+        }),
         tabBarActiveTintColor: theme.ink,
         tabBarInactiveTintColor: theme.ink2,
         tabBarStyle: {
