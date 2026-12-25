@@ -111,8 +111,18 @@ def _normalized(value: str | None) -> str:
     return " ".join(re.findall(r"[a-z0-9çğıöşü]+", text))
 
 
+# Aynı eserin başka dildeki ya da türetilmiş baskıları; aranan adda geçmiyorsa
+# fiyatı okuru yanıltır. Sözcükler ``_normalized`` çıktısıyla aynı biçimdedir.
+OTHER_EDITION_WORDS = frozenset({
+    "ingilizce", "rusca", "almanca", "fransızca", "ispanyolca", "italyanca", "arapca", "farsca", "kurtce",
+    "osmanlıca", "ozet", "ozeti", "cizgi", "defter", "defteri", "poster", "posteri",
+})
+
+
 def same_book(book: dict, offer: dict) -> bool:
     expected_title, actual_title = _normalized(book["title"]), _normalized(offer["canonical_title"])
+    if OTHER_EDITION_WORDS & (set(actual_title.split()) - set(expected_title.split())):
+        return False
     title_match = expected_title in actual_title or actual_title in expected_title or SequenceMatcher(None, expected_title, actual_title).ratio() >= 0.82
     if not title_match:
         return False

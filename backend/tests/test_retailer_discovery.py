@@ -87,3 +87,12 @@ def test_search_reads_the_classic_result_list(monkeypatch, retailer_id: str) -> 
     links = retailer_discovery.search_product_links(retailer_id, "madonna")
     assert asked == [f"https://www.{retailer_id}.com/arama?q=madonna&ai_search_result=0"]
     assert links == [f"https://www.{retailer_id}.com/kurk-mantolu-madonna"]
+
+
+@pytest.mark.parametrize("title", [
+    "Prestuplenie i Nakazanie Suç ve Ceza Rusça", "Suç ve Ceza (İngilizce)", "Suç ve Ceza Özeti", "Suç ve Ceza Çizgi Roman",
+])
+def test_foreign_language_or_derivative_editions_are_not_the_same_book(title: str) -> None:
+    book = {"title": "Suç ve Ceza", "author": "Fyodor Dostoyevski"}
+    assert not same_book(book, {"canonical_title": title, "author": "Fyodor Mihayloviç Dostoyevski"})
+    assert same_book({**book, "title": title}, {"canonical_title": title, "author": "Fyodor Dostoyevski"})
