@@ -30,6 +30,10 @@ export function createTimer(mode: Mode = 'pomodoro'): Timer {
 
 export const isRunning = (timer: Timer): boolean => timer.startedAt !== null
 
+/** Seans sürüyor ya da duraklatılmış; hazırlık seçenekleri artık gösterilmez. */
+export const hasStarted = (timer: Timer): boolean =>
+  isRunning(timer) || timer.carried > 0 || timer.focused > 0 || timer.cycles > 0
+
 /** Bulunulan evrede geçen süre (ms). */
 export function elapsed(timer: Timer, now: number): number {
   return timer.carried + (timer.startedAt === null ? 0 : Math.max(0, now - timer.startedAt))

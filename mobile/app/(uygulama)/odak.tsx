@@ -4,19 +4,22 @@ import { Feather } from '@expo/vector-icons'
 import * as Haptics from 'expo-haptics'
 import { useKeepAwake } from 'expo-keep-awake'
 import { booksOnShelf, useBootstrap } from '../../src/api/library'
-import { useFinishSession, useReadingStats } from '../../src/api/reading'
+import { useFinishSession } from '../../src/api/reading'
 import type { LibraryBook } from '../../src/api/types'
 import {
-  Button, Card, Cover, Empty, Field, Heading, Loading, Notice, Pill, Progress,
+  Button, Card, Cover, Empty, Field, Heading, LoadError, Loading, Notice, Pill, KeyboardSafe,
 } from '../../src/ui/components'
 import {
-  Timer, createTimer, elapsed, finish, focusedMinutes, formatClock, isRunning,
+  Timer, createTimer, elapsed, finish, formatClock, hasStarted, isRunning,
   pause, remaining, reset, setMode, start, tick,
 } from '../../src/features/focus/timer'
+import { FullScreenTimer } from '../../src/features/focus/FullScreenTimer'
 import { SCENES, Scene } from '../../src/features/focus/scenes'
 import { useScene } from '../../src/features/focus/useScene'
 import { makeStyles, useTheme } from '../../src/ui/ThemeProvider'
-import { BORDER, fonts, radius, space } from '../../src/ui/theme'
+import { BORDER, contentWidth, fonts, radius, space } from '../../src/ui/theme'
+
+const SCENE_WIDTH = 84
 
 function BookPicker({ books, selected, onSelect }: {
   books: LibraryBook[]
@@ -49,10 +52,12 @@ function BookPicker({ books, selected, onSelect }: {
 
 function ScenePicker({ selected, onSelect }: { selected: Scene; onSelect: (id: string) => void }) {
   const styles = useStyles()
+  // Liste, seçili ortam görünür hâlde açılır; sonraki seçimlerde yerinden oynamaz.
+  const [offset] = useState(() => ({ x: Math.max(0, SCENES.indexOf(selected) - 1) * (SCENE_WIDTH + space[2]), y: 0 }))
   return (
     <View style={styles.sceneSection}>
       <Text style={styles.cardTitle}>Ortam</Text>
-      <ScrollView horizontal showsHorizontalScrollIndicator={false}
+      <ScrollView horizontal showsHorizontalScrollIndicator={false} contentOffset={offset}
         style={styles.pickerScroll} contentContainerStyle={styles.picker}>
         {SCENES.map((scene) => {
           const active = scene.id === selected.id
@@ -71,37 +76,6 @@ function ScenePicker({ selected, onSelect }: { selected: Scene; onSelect: (id: s
   )
 }
 
-function Stats() {
-  const styles = useStyles()
-  const stats = useReadingStats()
-  if (!stats.data) return null
-  const speed = stats.data.average_reading_speed_pages_per_min
-  return (
-    <Card>
-      <Text style={styles.cardTitle}>Okuma alışkanlığın</Text>
-      <View style={styles.statRow}>
-        <View style={styles.stat}>
-          <Text style={styles.statValue}>{stats.data.total_minutes}</Text>
-          <Text style={styles.statLabel}>dakika</Text>
-        </View>
-        <View style={styles.stat}>
-          <Text style={styles.statValue}>{stats.data.total_pages_read}</Text>
-          <Text style={styles.statLabel}>sayfa</Text>
-        </View>
-        <View style={styles.stat}>
-          <Text style={styles.statValue}>{speed ? speed.toFixed(1) : '—'}</Text>
-          <Text style={styles.statLabel}>sayfa/dk</Text>
-        </View>
-      </View>
-      {stats.data.total_sessions > 0 ? (
-        <Text style={styles.cardText}>
-          Bu hızla 300 sayfalık bir kitabı yaklaşık {stats.data.estimated_hours_for_300_page_book.toFixed(1)} saatte bitiriyorsun.
-        </Text>
-      ) : null}
-    </Card>
-  )
-}
-
 export default function OdakScreen() {
   const styles = useStyles()
   const theme = useTheme()
@@ -114,12 +88,13 @@ export default function OdakScreen() {
   const [endPage, setEndPage] = useState('')
   const [error, setError] = useState<string | null>(null)
   const [done, setDone] = useState<string | null>(null)
+  const [fullScreen, setFullScreen] = useState(false)
   const phase = useRef(timer.phase)
 
   useKeepAwake()
 
   // Molada ses susar; böylece mola ekrana bakmadan da anlaşılır.
-  const { scene, selectScene, soundOn, toggleSound } = useScene(isRunning(timer) && timer.phase !== 'break')
+  const { scene, ready: sceneReady, selectScene, soundOn, toggleSound } = useScene(isRunning(timer) && timer.phase !== 'break')
 
   const books = booksOnShelf(bootstrap.data, 'reading')
   const book = useMemo(
@@ -156,9 +131,24 @@ export default function OdakScreen() {
 
   if (bootstrap.isPending) return <Loading label="Kitapların geliyor…" />
 
+  if (!bootstrap.data) {
+    return (
+      <LoadError message={bootstrap.error?.message ?? 'Kitapların alınamadı.'} busy={bootstrap.isFetching}
+        onRetry={() => void bootstrap.refetch()} />
+    )
+  }
+
   const running = isRunning(timer)
+  const started = hasStarted(timer)
   const onBreak = timer.phase === 'break'
   const display = timer.mode === 'pomodoro' ? remaining(timer, now) : elapsed(timer, now)
+
+  const toggleTimer = () => {
+    const at = Date.now()
+    setDone(null)
+    setNow(at)
+    setTimer(running ? pause(timer, at) : start(timer, at))
+  }
 
   const askPages = () => {
     const { minutes } = finish(timer, now)
@@ -195,126 +185,128 @@ export default function OdakScreen() {
   }
 
   return (
-    <ScrollView
-      style={styles.flex}
-      contentContainerStyle={[
-        styles.page,
-        { paddingTop: space[3], paddingBottom: space[6] },
-      ]}
-      keyboardShouldPersistTaps="handled"
-    >
-      <Heading title="Okuma modu" subtitle="Sayacı başlat, bitince kaldığın sayfayı kaydet." />
+    <KeyboardSafe>
+      <ScrollView
+        style={styles.flex}
+        contentContainerStyle={[
+          styles.page,
+          { paddingTop: space[3], paddingBottom: space[6] },
+        ]}
+        keyboardShouldPersistTaps="handled"
+      >
+        <Heading title="Odak" subtitle={started ? undefined : 'Kitabını ve ortamını seç, gerisini sayaca bırak.'} />
 
-      {books.length === 0 ? (
-        <Card>
-          <Empty
-            title="Okuduğun bir kitap yok"
-            description="Odak seansı başlatmak için önce bir kitabı “okuyorum” rafına al."
-          />
-        </Card>
-      ) : (
-        <>
-          <BookPicker books={books} selected={book} onSelect={(item) => setBookId(item.id)} />
+        {books.length === 0 ? (
+          <Card>
+            <Empty
+              title="Okuduğun bir kitap yok"
+              description="Odak seansı başlatmak için önce bir kitabı “okuyorum” rafına al."
+            />
+          </Card>
+        ) : (
+          <>
+            {started ? null : (
+            <>
+            <BookPicker books={books} selected={book} onSelect={(item) => setBookId(item.id)} />
 
-          <View style={styles.modes}>
-            {(['pomodoro', 'stopwatch'] as const).map((mode) => (
-              <Pressable
-                key={mode}
-                accessibilityRole="radio"
-                accessibilityState={{ selected: timer.mode === mode }}
-                onPress={() => setTimer(setMode(timer, mode))}
-                disabled={running}
-              >
-                <Pill
-                  label={mode === 'pomodoro' ? 'Pomodoro 25/5' : 'Kronometre'}
-                  tone={timer.mode === mode ? 'active' : 'plain'}
-                />
-              </Pressable>
-            ))}
-          </View>
-
-          <View style={[styles.clockCard, onBreak && styles.clockCardBreak]}>
-            {scene.image ? (
-              <View style={styles.clockBackdrop}>
-                <Image source={scene.image} style={styles.sceneImage} resizeMode="cover" accessible={false} />
-                <View style={[styles.clockBackdrop, styles.clockShade]} />
-              </View>
-            ) : null}
-            {scene.sound ? (
-              <Pressable accessibilityRole="switch" accessibilityState={{ checked: soundOn }}
-                accessibilityLabel="Ortam sesi" onPress={toggleSound} style={styles.sound}>
-                <Feather name={soundOn ? 'volume-2' : 'volume-x'} size={20} color="#FFFFFF" />
-              </Pressable>
-            ) : null}
-            <Text style={styles.phase}>{onBreak ? 'Mola' : 'Okuma'}</Text>
-            <Text style={styles.clock}>{formatClock(display)}</Text>
-            <Text style={styles.clockBook} numberOfLines={1}>{book?.title}</Text>
-            {timer.cycles > 0 ? (
-              <Text style={styles.cycles}>{timer.cycles} tur tamamlandı</Text>
-            ) : null}
-          </View>
-
-          {error ? <Notice message={error} /> : null}
-          {done ? <Notice message={done} tone="info" /> : null}
-
-          {finishing ? (
-            <Card>
-              <Text style={styles.cardTitle}>Nerede kaldın?</Text>
-              <Text style={styles.cardText}>
-                {finishing.minutes} dakika okudun. Kaldığın sayfayı yaz, ilerlemeni kaydedeyim.
-              </Text>
-              <Field
-                label={book?.total_pages ? `Sayfa (toplam ${book.total_pages})` : 'Sayfa'}
-                value={endPage}
-                onChangeText={setEndPage}
-                keyboardType="number-pad"
-              />
-              <View style={styles.row}>
-                <View style={styles.rowItem}>
-                  <Button label="Vazgeç" variant="secondary" onPress={() => setFinishing(null)} />
-                </View>
-                <View style={styles.rowItem}>
-                  <Button label="Kaydet" onPress={saveSession} loading={save.isPending} />
-                </View>
-              </View>
-            </Card>
-          ) : (
-            <View style={styles.actions}>
-              <Button
-                label={running ? 'Duraklat' : 'Başlat'}
-                icon={<Feather name={running ? 'pause' : 'play'} size={18} color={theme.accentInk} />}
-                onPress={() => { setDone(null); setNow(Date.now()); setTimer(running ? pause(timer, Date.now()) : start(timer, Date.now())) }}
-              />
-              <View style={styles.row}>
-                <View style={styles.rowItem}>
-                  <Button label="Sıfırla" variant="secondary" onPress={() => setTimer(reset(timer))} />
-                </View>
-                <View style={styles.rowItem}>
-                  <Button label="Okumayı bitir" variant="secondary" onPress={askPages} />
-                </View>
-              </View>
+            <View style={styles.modes}>
+              {(['pomodoro', 'stopwatch'] as const).map((mode) => (
+                <Pressable
+                  key={mode}
+                  accessibilityRole="radio"
+                  accessibilityState={{ selected: timer.mode === mode }}
+                  onPress={() => setTimer(setMode(timer, mode))}
+                >
+                  <Pill
+                    label={mode === 'pomodoro' ? 'Pomodoro 25/5' : 'Kronometre'}
+                    tone={timer.mode === mode ? 'active' : 'plain'}
+                  />
+                </Pressable>
+              ))}
             </View>
-          )}
+            </>
+            )}
 
-          <ScenePicker selected={scene} onSelect={selectScene} />
+            <View style={[styles.clockCard, onBreak && styles.clockCardBreak]}>
+              {scene.image ? (
+                <View style={styles.clockBackdrop}>
+                  <Image source={scene.image} style={styles.sceneImage} resizeMode="cover" accessible={false} />
+                  <View style={[styles.clockBackdrop, styles.clockShade]} />
+                </View>
+              ) : null}
+              {scene.sound ? (
+                <Pressable accessibilityRole="switch" accessibilityState={{ checked: soundOn }}
+                  accessibilityLabel="Ortam sesi" onPress={toggleSound} style={styles.sound}>
+                  <Feather name={soundOn ? 'volume-2' : 'volume-x'} size={20} color="#FFFFFF" />
+                </Pressable>
+              ) : null}
+              <Pressable accessibilityRole="button" accessibilityLabel="Tam ekran" onPress={() => setFullScreen(true)}
+                style={styles.expand}>
+                <Feather name="maximize-2" size={20} color="#FFFFFF" />
+              </Pressable>
+              <Text style={styles.phase}>{onBreak ? 'Mola' : 'Okuma'}</Text>
+              <Text style={styles.clock} maxFontSizeMultiplier={1.2}>{formatClock(display)}</Text>
+              <Text style={styles.clockBook} numberOfLines={1}>{book?.title}</Text>
+              {timer.cycles > 0 ? (
+                <Text style={styles.cycles}>{timer.cycles} tur tamamlandı</Text>
+              ) : null}
+            </View>
 
-          {book?.total_pages ? (
-            <Card>
-              <Text style={styles.cardTitle}>{book.title}</Text>
-              <Progress page={book.current_page ?? 0} total={book.total_pages} />
-            </Card>
-          ) : null}
-        </>
-      )}
+            <FullScreenTimer visible={fullScreen} scene={scene} clock={formatClock(display)}
+              phase={onBreak ? 'Mola' : 'Okuma'} onBreak={onBreak} title={book?.title} running={running} started={started}
+              soundOn={soundOn} onToggle={toggleTimer} onToggleSound={toggleSound} onClose={() => setFullScreen(false)} />
 
-      <Stats />
-    </ScrollView>
+            {error ? <Notice message={error} /> : null}
+            {done ? <Notice message={done} tone="info" /> : null}
+
+            {finishing ? (
+              <Card>
+                <Text style={styles.cardTitle}>Nerede kaldın?</Text>
+                <Text style={styles.cardText}>
+                  {finishing.minutes} dakika okudun. Kaldığın sayfayı yaz, ilerlemeni kaydedeyim.
+                </Text>
+                <Field
+                  label={book?.total_pages ? `Sayfa (toplam ${book.total_pages})` : 'Sayfa'}
+                  value={endPage}
+                  onChangeText={setEndPage}
+                  keyboardType="number-pad"
+                />
+                <View style={styles.row}>
+                  <View style={styles.rowItem}>
+                    <Button label="Vazgeç" variant="secondary" onPress={() => setFinishing(null)} />
+                  </View>
+                  <View style={styles.rowItem}>
+                    <Button label="Kaydet" onPress={saveSession} loading={save.isPending} />
+                  </View>
+                </View>
+              </Card>
+            ) : (
+              <View style={styles.actions}>
+                <Button
+                  label={running ? 'Duraklat' : started ? 'Devam et' : 'Başlat'}
+                  icon={<Feather name={running ? 'pause' : 'play'} size={18} color={theme.accentInk} />}
+                  onPress={toggleTimer}
+                />
+                {started ? <Button label="Okumayı bitir" variant="secondary" onPress={askPages} /> : null}
+                {started && !running ? (
+                  <Button label="Sıfırla" variant="quiet" onPress={() => { setError(null); setTimer(reset(timer)) }} />
+                ) : null}
+              </View>
+            )}
+
+            {started || !sceneReady ? null : <ScenePicker selected={scene} onSelect={selectScene} />}
+
+          </>
+        )}
+
+      </ScrollView>
+    </KeyboardSafe>
   )
 }
 
 const useStyles = makeStyles((theme) => ({
   flex: { flex: 1, backgroundColor: theme.bg },
-  page: { paddingHorizontal: space[4], gap: space[3] },
+  page: { ...contentWidth, paddingHorizontal: space[4], gap: space[3] },
   pickerScroll: { flexGrow: 0, flexShrink: 0 },
   picker: { gap: space[2], paddingVertical: space[1], paddingRight: space[4] },
   pickerItem: {
@@ -323,7 +315,7 @@ const useStyles = makeStyles((theme) => ({
   },
   pickerItemActive: { borderColor: theme.lineStrong, backgroundColor: theme.surface },
   pickerTitle: { fontFamily: fonts.bodyMedium, fontSize: 12, color: theme.ink, textAlign: 'center' },
-  modes: { flexDirection: 'row', gap: space[2] },
+  modes: { flexDirection: 'row', flexWrap: 'wrap', gap: space[2] },
   clockCard: {
     backgroundColor: theme.clock, borderRadius: radius.l, borderWidth: BORDER, borderColor: theme.lineStrong,
     paddingVertical: space[6], paddingHorizontal: space[4], alignItems: 'center', gap: space[1],
@@ -334,13 +326,17 @@ const useStyles = makeStyles((theme) => ({
   // Fotoğraf ne kadar açık olursa olsun beyaz sayaç okunur kalsın.
   clockShade: { backgroundColor: '#0B0B1099' },
   sound: {
+    position: 'absolute', top: space[2], left: space[2], width: 44, height: 44,
+    alignItems: 'center', justifyContent: 'center', zIndex: 1,
+  },
+  expand: {
     position: 'absolute', top: space[2], right: space[2], width: 44, height: 44,
     alignItems: 'center', justifyContent: 'center', zIndex: 1,
   },
   sceneSection: { gap: space[1] },
-  scene: { width: 84, gap: space[1], alignItems: 'center' },
+  scene: { width: SCENE_WIDTH, gap: space[1], alignItems: 'center' },
   sceneThumb: {
-    width: 84, height: 60, borderRadius: radius.s, borderWidth: BORDER, borderColor: theme.lineSoft,
+    width: SCENE_WIDTH, height: 60, borderRadius: radius.s, borderWidth: BORDER, borderColor: theme.lineSoft,
     backgroundColor: theme.clock, overflow: 'hidden',
   },
   sceneThumbActive: { borderColor: theme.accent, borderWidth: 3 },
@@ -356,11 +352,4 @@ const useStyles = makeStyles((theme) => ({
   rowItem: { flex: 1 },
   cardTitle: { fontFamily: fonts.display, fontSize: 17, color: theme.ink },
   cardText: { fontFamily: fonts.body, fontSize: 14, color: theme.ink2, lineHeight: 20 },
-  statRow: { flexDirection: 'row', gap: space[2] },
-  stat: {
-    flex: 1, backgroundColor: theme.surface2, borderRadius: radius.s,
-    paddingVertical: space[3], alignItems: 'center',
-  },
-  statValue: { fontFamily: fonts.displayExtra, fontSize: 22, color: theme.ink },
-  statLabel: { fontFamily: fonts.bodyMedium, fontSize: 12, color: theme.ink2 },
 }))

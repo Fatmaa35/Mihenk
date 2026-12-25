@@ -10,6 +10,7 @@ const SOUND_KEY = 'mihenk_focus_sound'
 export function useScene(playing: boolean) {
   const [sceneId, setSceneId] = useState<string | null>(null)
   const [soundOn, setSoundOn] = useState(true)
+  const [ready, setReady] = useState(false)
   const scene = findScene(sceneId)
   const player = useAudioPlayer(scene.sound)
 
@@ -17,6 +18,7 @@ export function useScene(playing: boolean) {
     Promise.all([SecureStore.getItemAsync(SCENE_KEY), SecureStore.getItemAsync(SOUND_KEY)])
       .then(([id, sound]) => { setSceneId(id); setSoundOn(sound !== 'off') })
       .catch(() => {}) // Okunamazsa sade görünümle başlanır.
+      .finally(() => setReady(true))
     // Kişinin kendi müziği ortam sesi yüzünden kesilmesin.
     setAudioModeAsync({ playsInSilentMode: true, interruptionMode: 'mixWithOthers', shouldPlayInBackground: false })
       .catch(() => {})
@@ -42,5 +44,5 @@ export function useScene(playing: boolean) {
     })
   }, [])
 
-  return { scene, selectScene, soundOn, toggleSound }
+  return { scene, ready, selectScene, soundOn, toggleSound }
 }
