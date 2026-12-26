@@ -5,9 +5,12 @@ import {
 import { Feather } from '@expo/vector-icons'
 import { useRouter } from 'expo-router'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
+import {
+  PendingAction, actionDone, newActionKey, typedDecision, useExecuteAction,
+} from '../src/api/assistant-action'
 import { ChatMessage, useAssistant } from '../src/api/discover'
 import { useReportAnswer } from '../src/api/report'
-import { Notice, Pill, KeyboardSafe } from '../src/ui/components'
+import { Button, Notice, Pill, KeyboardSafe } from '../src/ui/components'
 import { makeStyles, useTheme } from '../src/ui/ThemeProvider'
 import { BORDER, contentWidth, fonts, radius, space } from '../src/ui/theme'
 
@@ -76,12 +79,43 @@ export default function AsistanScreen() {
   const [draft, setDraft] = useState('')
   const [suggestions, setSuggestions] = useState<string[]>(OPENERS)
   const [error, setError] = useState<string | null>(null)
+  const [pending, setPending] = useState<PendingAction | null>(null)
+  const execute = useExecuteAction()
+  const busy = assistant.isPending || execute.isPending
   const sessionId = useRef<string | null>(null)
   const list = useRef<ComponentRef<typeof ScrollView>>(null)
 
+  /** Kararı ve sonucunu konuşmaya yazar, bekleyen işlemi kapatır. */
+  const settle = (decision: string, answer: string) => {
+    setMessages((current) => [
+      ...current, { role: 'user', content: decision }, { role: 'assistant', content: answer },
+    ])
+    setPending(null)
+  }
+
+  const confirm = () => {
+    if (!pending || execute.isPending) return
+    setError(null)
+    execute.mutate(pending, {
+      onSuccess: () => settle('Onayla', actionDone(pending.action)),
+      onError: (caught) => setError(caught instanceof Error ? caught.message : 'İşlem yapılamadı.'),
+    })
+  }
+
+  const cancel = () => {
+    setError(null)
+    settle('Vazgeç', 'Tamam, hiçbir şeyi değiştirmedim.')
+  }
+
   const send = (text: string) => {
     const message = text.trim()
-    if (message.length < 2 || assistant.isPending) return
+    if (message.length < 2 || busy) return
+    const decision = pending ? typedDecision(message) : null
+    if (decision) {
+      setDraft('')
+      return decision === 'confirm' ? confirm() : cancel()
+    }
+    setPending(null)
     setError(null)
     setDraft('')
     const history = [...messages, { role: 'user' as const, content: message }]
@@ -93,7 +127,9 @@ export default function AsistanScreen() {
         onSuccess: (reply) => {
           sessionId.current = reply.session_id ?? sessionId.current
           setMessages([...history, { role: 'assistant', content: reply.answer }])
-          setSuggestions(reply.suggestions ?? [])
+          const action = reply.pending_action
+          setPending(action ? { action, key: newActionKey() } : null)
+          setSuggestions(action ? [] : reply.suggestions ?? [])
         },
         onError: (caught) => setError(caught instanceof Error ? caught.message : 'Asistana ulaşılamadı.'),
       },
@@ -145,6 +181,17 @@ export default function AsistanScreen() {
           </View>
         ) : null}
 
+        {pending ? (
+          <View style={styles.actionRow}>
+            <View style={styles.actionButton}>
+              <Button label="Onayla" onPress={confirm} loading={execute.isPending} />
+            </View>
+            <View style={styles.actionButton}>
+              <Button label="Vazgeç" variant="secondary" onPress={cancel} disabled={execute.isPending} />
+            </View>
+          </View>
+        ) : null}
+
         {error ? <Notice message={error} /> : null}
 
         {suggestions.length > 0 && !assistant.isPending ? (
@@ -175,8 +222,8 @@ export default function AsistanScreen() {
           accessibilityRole="button"
           accessibilityLabel="Gönder"
           onPress={() => send(draft)}
-          disabled={assistant.isPending || draft.trim().length < 2}
-          style={[styles.sendButton, (assistant.isPending || draft.trim().length < 2) && styles.sendDisabled]}
+          disabled={busy || draft.trim().length < 2}
+          style={[styles.sendButton, (busy || draft.trim().length < 2) && styles.sendDisabled]}
         >
           <Feather name="send" size={18} color={theme.accentInk} />
         </Pressable>
@@ -209,6 +256,8 @@ const useStyles = makeStyles((theme) => ({
   bubbleText: { fontFamily: fonts.body, fontSize: 15, color: theme.ink, lineHeight: 21 },
   bubbleTextMine: { color: theme.accentInk },
   message: { gap: space[1] },
+  actionRow: { flexDirection: 'row', gap: space[3] },
+  actionButton: { flex: 1 },
   reportRow: { flexDirection: 'row', gap: space[4] },
   reportAction: { flexDirection: 'row', alignItems: 'center', gap: space[1], minHeight: 44, alignSelf: 'flex-start' },
   reportText: { fontFamily: fonts.bodyMedium, fontSize: 13, color: theme.ink2 },

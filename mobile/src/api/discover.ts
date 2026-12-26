@@ -1,4 +1,5 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query'
+import type { ChatAction } from './assistant-action'
 import { api } from './client'
 import { invalidateReading } from './library'
 import type { Shelf } from './types'
@@ -58,6 +59,7 @@ export type ChatReply = {
   answer: string
   books: { id: string; title: string; author: string }[]
   suggestions: string[]
+  pending_action?: ChatAction | null
   session_id: string | null
 }
 
