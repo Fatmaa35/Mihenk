@@ -60,7 +60,7 @@ export default function KitapScreen() {
   const changeShelf = (shelf: Shelf) => {
     setError(null)
     save.mutate(
-      { book_id: book.id, shelf, current_page: book.current_page ?? 0, total_pages: total },
+      { book_id: book.id, shelf, is_favorite: book.is_favorite, current_page: book.current_page ?? 0, total_pages: total },
       { onError: (caught) => setError(caught instanceof Error ? caught.message : 'Kaydedilemedi.') },
     )
   }
@@ -71,7 +71,7 @@ export default function KitapScreen() {
     if (Number.isNaN(value) || value < 0) return setError('Sayfa numarası bir sayı olmalı.')
     if (total && value > total) return setError(`Bu kitap ${total} sayfa; daha büyük bir sayfa olamaz.`)
     save.mutate(
-      { book_id: book.id, shelf: book.shelf, current_page: value, total_pages: total },
+      { book_id: book.id, shelf: book.shelf, is_favorite: book.is_favorite, current_page: value, total_pages: total },
       {
         onSuccess: () => setPage(null),
         onError: (caught) => setError(caught instanceof Error ? caught.message : 'Kaydedilemedi.'),

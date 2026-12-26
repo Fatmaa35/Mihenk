@@ -53,6 +53,7 @@ export function useFinishSession() {
         body: JSON.stringify({
           book_id: book.id,
           shelf: book.shelf,
+          is_favorite: book.is_favorite,
           current_page: endPage,
           total_pages: book.total_pages ?? null,
         }),
