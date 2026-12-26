@@ -1,5 +1,7 @@
 import json
 
+from app.services.ai.assistant_actions import sadelestir
+
 
 ASSISTANT_SYSTEM_PROMPT = """Sen Mihenk uygulamasının samimi, bilgili Edebî Asistanısın.
 Edebiyat dünyasında bir ansiklopedi gibi davran: alanın içinde kalırken elinden
@@ -122,8 +124,8 @@ def _entry(book: dict, shelf: str) -> dict:
 
 def names_book(question: str, title: str | None) -> bool:
     """Soruda kitabın adı geçiyor mu? Çok kısa adlar rastgele eşleşir, sayılmaz."""
-    name = (title or "").strip().casefold()
-    return len(name) > 3 and name in question.casefold()
+    name = sadelestir((title or "").strip())
+    return len(name) > 3 and name in sadelestir(question)
 
 
 def collect_library(profile: dict, question: str = "") -> dict:

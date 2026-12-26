@@ -96,7 +96,16 @@ class BookChatbot:
 
         # Eylem, hem ekrandaki kitaplara hem asistanın konuşmada gösterdiklerine
         # uygulanabilir; yoksa asistan kendi önerdiği kitabı rafa ekleyemez.
-        action = pending_action(message, active_view_context, recent_books)
+        # Raflardaki kitaplar da adıyla anılınca hedef olur.
+        shelved = [book for key, _ in LIBRARY_SHELVES for book in profile.get(key) or []]
+        action = pending_action(message, active_view_context, recent_books, shelved)
+        if action and action["action_type"] == "set_price_alert" and action["_book"].get("is_custom"):
+            return ChatResponse(
+                intent="library",
+                answer=(f"“{action['book_title']}” kendi eklediğin bir kitap. Fiyat alarmı yalnızca katalogdaki "
+                        "kitaplar için kurulabiliyor; güncel mağaza fiyatlarını kitabın sayfasında görebilirsin."),
+                suggestions=self.SUGGESTIONS,
+            )
         if action:
             return ChatResponse(
                 intent="action", answer=action["confirmation"], pending_action=action,
