@@ -41,4 +41,7 @@ def test_price_alert_emits_only_for_new_lower_price(tmp_path) -> None:
     })
     assert repository.evaluate_price_alerts() == 1
     assert repository.evaluate_price_alerts() == 0
-    assert len(repository.list_notifications(user["id"])) == 1
+    notifications = repository.list_notifications(user["id"])
+    assert len(notifications) == 1
+    assert notifications[0]["title"] == "Fiyat hedefinize ulaştı"
+    assert notifications[0]["body"] == "Suç ve Ceza için yeni bir fiyat bulundu."

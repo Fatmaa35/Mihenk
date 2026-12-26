@@ -104,8 +104,8 @@ class SQLitePricingMixin:
                        ) VALUES(?,?,?,?,?,?,?,?)""",
                     (
                         str(uuid4()), candidate["user_id"], "price_drop", candidate["book_id"],
-                        "Fiyat hedefinize ulasti",
-                        f"{candidate['title']} icin yeni bir fiyat bulundu.",
+                        "Fiyat hedefinize ulaştı",
+                        f"{candidate['title']} için yeni bir fiyat bulundu.",
                         json.dumps(payload, ensure_ascii=False), now,
                     ),
                 )

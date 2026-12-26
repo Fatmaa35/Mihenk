@@ -163,12 +163,24 @@ def run_price_refresh(repository, *, idempotency_key: str | None = None,
         raise
 
 
+def _check_price_alerts(repository, run_id: str) -> dict:
+    """Yeni fiyatlarla hedefine inen alarmları bildirir; hata tahmin adımını durdurmaz."""
+    try:
+        return {"status": "succeeded", "notifications_created": repository.evaluate_price_alerts()}
+    except Exception as error:  # noqa: BLE001 - sonuç raporda "failed" olarak görünür
+        repository.log_pipeline_event(run_id, "error", "alerts", "Fiyat alarmları denetlenemedi.",
+                                      {"error": str(error)[:500]})
+        return {"status": "failed", "error": str(error)[:500]}
+
+
 def run_full_price_pipeline(repository, **kwargs) -> dict:
     refresh = run_price_refresh(repository, **kwargs)
+    # Aynı gün tekrar çalıştırmada da denetlenir; bildirilen fiyat ikinci kez bildirilmez.
+    alerts = _check_price_alerts(repository, refresh["id"])
     if refresh.get("duplicate"):
-        return {"refresh": refresh, "forecast": {"status": "skipped", "reason": "duplicate"}}
+        return {"refresh": refresh, "alerts": alerts, "forecast": {"status": "skipped", "reason": "duplicate"}}
     forecast_key = f"price_forecast:{kwargs.get('orchestrator', 'manual')}:{datetime.now(ZoneInfo('Europe/Istanbul')).date()}"
     forecast = run_forecast_pipeline(repository, idempotency_key=forecast_key,
                                      orchestrator=kwargs.get("orchestrator", "manual"),
                                      trigger_kind=kwargs.get("trigger_kind", "manual"))
-    return {"refresh": refresh, "forecast": forecast}
+    return {"refresh": refresh, "alerts": alerts, "forecast": forecast}

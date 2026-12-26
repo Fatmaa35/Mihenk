@@ -33,6 +33,8 @@ def main() -> None:
         refresh_existing=not args.skip_existing_refresh,
     )
     print(json.dumps(report, ensure_ascii=False, indent=2))
+    if report["alerts"]["status"] == "failed":
+        raise SystemExit("Fiyat alarmları denetlenemedi.")
 
 
 if __name__ == "__main__":
