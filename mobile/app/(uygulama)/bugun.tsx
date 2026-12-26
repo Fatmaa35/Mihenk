@@ -2,11 +2,13 @@ import { useState } from 'react'
 import { Pressable, RefreshControl, ScrollView, Text, TextInput, View } from 'react-native'
 import { Feather, Ionicons } from '@expo/vector-icons'
 import { useRouter } from 'expo-router'
+import { useNotifications } from '../../src/api/alerts'
 import { useAddRecommendation } from '../../src/api/discover'
 import { SHELVES, booksOnShelf, useBootstrap } from '../../src/api/library'
 import { SuggestedBook, useReadingDashboard, useWeeklySummary } from '../../src/api/profile'
 import type { LibraryBook } from '../../src/api/types'
 import { firstName, greeting } from '../../src/features/today/greeting'
+import { ReachedPrices } from '../../src/features/today/ReachedPrices'
 import { makeStyles, useTheme } from '../../src/ui/ThemeProvider'
 import { Bar, Button, Cover, LoadError, Loading, Notice, Progress, Tile } from '../../src/ui/components'
 import { BORDER, contentWidth, fonts, radius, space } from '../../src/ui/theme'
@@ -74,6 +76,7 @@ export default function BugunScreen() {
   const bootstrap = useBootstrap()
   const weekly = useWeeklySummary()
   const dashboard = useReadingDashboard()
+  const notifications = useNotifications()
   const add = useAddRecommendation()
   const [wish, setWish] = useState('')
   const [refreshing, setRefreshing] = useState(false)
@@ -91,8 +94,9 @@ export default function BugunScreen() {
   const streak = dashboard.data?.current_streak ?? 0
   const goal = dashboard.data?.goal
   const suggestions = weekly.data?.recommendations.slice(0, 6) ?? []
-  const shelved = new Set(SHELVES.flatMap((shelf) => booksOnShelf(bootstrap.data, shelf).map((book) => book.id)))
-  const failure = bootstrap.error ?? weekly.error ?? dashboard.error ?? add.error
+  const books = SHELVES.flatMap((shelf) => booksOnShelf(bootstrap.data, shelf))
+  const shelved = new Set(books.map((book) => book.id))
+  const failure = bootstrap.error ?? weekly.error ?? dashboard.error ?? notifications.error ?? add.error
 
   const ask = () => {
     const istek = wish.trim()
@@ -103,7 +107,7 @@ export default function BugunScreen() {
 
   const refresh = async () => {
     setRefreshing(true)
-    await Promise.all([bootstrap.refetch(), weekly.refetch(), dashboard.refetch()])
+    await Promise.all([bootstrap.refetch(), weekly.refetch(), dashboard.refetch(), notifications.refetch()])
     setRefreshing(false)
   }
 
@@ -143,6 +147,8 @@ export default function BugunScreen() {
       </View>
 
       {failure ? <Notice message={failure.message} /> : null}
+
+      <ReachedPrices books={books} />
 
       <ContinueReading book={booksOnShelf(bootstrap.data, 'reading')[0]} />
 

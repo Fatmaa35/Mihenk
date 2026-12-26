@@ -11,6 +11,7 @@ import {
   Button, Card, Cover, Field, LoadError, Loading, Notice, Pill, Progress, KeyboardSafe,
 } from '../../src/ui/components'
 import { BookPrices } from '../../src/features/pricing/BookPrices'
+import { TargetPrice } from '../../src/features/pricing/TargetPrice'
 import { makeStyles, useTheme } from '../../src/ui/ThemeProvider'
 import { contentWidth, fonts, space } from '../../src/ui/theme'
 
@@ -135,6 +136,8 @@ export default function KitapScreen() {
         </Card>
 
         <BookPrices bookId={book.id} />
+        {/* Alarm katalog kitabına bağlıdır; kişinin kendi eklediği kitapta kurulamaz. */}
+        {book.is_custom ? null : <TargetPrice bookId={book.id} />}
 
         {removing ? (
           <Card tone="danger">
