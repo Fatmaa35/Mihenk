@@ -18,10 +18,15 @@ from app.services.pricing.dynamic_browser import render_dynamic_html
 from app.services.common.outbound_http import safe_get
 
 
+# BKM ve Kitapsepeti'nin varsayılan araması sonuçları tarayıcıda çiziyor;
+# ``ai_search_result=0`` sitelerin kendi klasik, sunucuda hazırlanan listesidir.
 DISCOVERY = {
-    "bkmkitap": {"host": "www.bkmkitap.com", "path": "/arama?q={query}", "selector": "a[href]", "browser_fallback": True},
-    "kitapsec": {"host": "www.kitapsec.com", "path": "/Arama/index.php?a={query}", "selector": 'a[href*="/Products/"]'},
-    "kitapsepeti": {"host": "www.kitapsepeti.com", "path": "/arama?q={query}", "selector": ".product-item a[href]"},
+    "bkmkitap": {"host": "www.bkmkitap.com", "path": "/arama?q={query}&ai_search_result=0",
+                 "selector": ".product-item a.product-title[href]"},
+    "kitapsec": {"host": "www.kitapsec.com", "path": "/Arama/index.php?a={query}", "selector": 'a[href*="/Products/"]',
+                 "query_encoding": "windows-1254"},
+    "kitapsepeti": {"host": "www.kitapsepeti.com", "path": "/arama?q={query}&ai_search_result=0",
+                    "selector": ".product-item a.product-title[href]"},
 }
 
 
@@ -43,9 +48,6 @@ def extract_product_links(html: str, search_url: str, retailer_id: str, limit: i
             url = parsed._replace(netloc=config["host"]).geturl()
         if url in links:
             continue
-        if retailer_id == "bkmkitap":
-            if not re.search(r"/[^/?]+-\d+(?:\?|$)", url, re.I) or "waw_keyword=" not in parsed.query:
-                continue
         if retailer_id == "kitapsec" and not re.search(r"/Products/.+-\d+\.html(?:$|\?)", url, re.I):
             continue
         links.append(url)
@@ -69,7 +71,8 @@ def search_product_links(retailer_id: str, query: str, max_candidates: int = 8, 
     if not config:
         raise RetailerPolicyError("Bu mağaza yalnızca önceden bilinen ürün URL'lerini yenileyebilir.")
     retailer = RETAILERS[config["host"]]
-    url = retailer["base_url"] + config["path"].format(query=quote_plus(query))
+    url = retailer["base_url"] + config["path"].format(
+        query=quote_plus(query, encoding=config.get("query_encoding", "utf-8"), errors="replace"))
     _allowed_search(url, retailer["base_url"])
     polite_delay()
     response = safe_get(url, allowed_hosts=set(RETAILERS), timeout=30, headers={"User-Agent": USER_AGENT, "Accept-Language": "tr-TR,tr;q=0.9"})
@@ -108,13 +111,27 @@ def _normalized(value: str | None) -> str:
     return " ".join(re.findall(r"[a-z0-9çğıöşü]+", text))
 
 
+# Aynı eserin başka dildeki ya da türetilmiş baskıları; aranan adda geçmiyorsa
+# fiyatı okuru yanıltır. Sözcükler ``_normalized`` çıktısıyla aynı biçimdedir.
+OTHER_EDITION_WORDS = frozenset({
+    "ingilizce", "rusca", "almanca", "fransızca", "ispanyolca", "italyanca", "arapca", "farsca", "kurtce",
+    "osmanlıca", "ozet", "ozeti", "cizgi", "defter", "defteri", "poster", "posteri",
+})
+
+
+# Kişinin yazarını boş bıraktığı kitaba verilen ad; gerçek bir yazarla karşılaştırılmaz.
+UNKNOWN_AUTHOR = {"bilinmeyen", "yazar"}
+
+
 def same_book(book: dict, offer: dict) -> bool:
     expected_title, actual_title = _normalized(book["title"]), _normalized(offer["canonical_title"])
+    if OTHER_EDITION_WORDS & (set(actual_title.split()) - set(expected_title.split())):
+        return False
     title_match = expected_title in actual_title or actual_title in expected_title or SequenceMatcher(None, expected_title, actual_title).ratio() >= 0.82
     if not title_match:
         return False
     expected_author, actual_author = set(_normalized(book["author"]).split()), set(_normalized(offer.get("author")).split())
-    if not actual_author:
+    if not actual_author or expected_author == UNKNOWN_AUTHOR:
         return SequenceMatcher(None, expected_title, actual_title).ratio() >= 0.92
     return bool(expected_author & actual_author) and len(expected_author & actual_author) / max(1, len(expected_author)) >= 0.5
 

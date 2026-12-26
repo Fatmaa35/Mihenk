@@ -23,8 +23,8 @@ def start_live_book_offers(book_id: str, request: Request, response: Response, f
     ``force`` kişi "fiyatları yenile" dediğinde gelir: bekleme süresi kısalır ama
     yine de aynı kitap on dakikada birden sık mağazalara sorulmaz.
     """
-    current_session(request, response)
-    book = find_book(book_id)
+    session = current_session(request, response)
+    book = find_book(book_id) or find_custom_book(book_id, session["user"]["id"], session["access_token"])
     if not book:
         raise HTTPException(status_code=404, detail="Kitap bulunamadı.")
     try:

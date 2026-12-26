@@ -12,6 +12,7 @@ class SQLitePricingMixin:
             placeholders = ",".join("?" for _ in retailer_ids)
             query += f" WHERE retailer_id IN ({placeholders})"
             values.extend(retailer_ids)
+        query += " ORDER BY checked_at"
         with self.connect() as connection:
             return [row["product_url"] for row in connection.execute(query, values)]
 
@@ -103,8 +104,8 @@ class SQLitePricingMixin:
                        ) VALUES(?,?,?,?,?,?,?,?)""",
                     (
                         str(uuid4()), candidate["user_id"], "price_drop", candidate["book_id"],
-                        "Fiyat hedefinize ulasti",
-                        f"{candidate['title']} icin yeni bir fiyat bulundu.",
+                        "Fiyat hedefinize ulaştı",
+                        f"{candidate['title']} için yeni bir fiyat bulundu.",
                         json.dumps(payload, ensure_ascii=False), now,
                     ),
                 )

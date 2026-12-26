@@ -22,4 +22,5 @@ PUBLIC_FILES = frozenset({
     "/favicon.ico",
     "/robots.txt",
     "/privacy",
+    "/hesap-silme",
 })

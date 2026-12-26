@@ -50,7 +50,7 @@ def book_details(book_id: str, request: Request, response: Response) -> dict:
         # Kullanıcının kendi eklediği kitaplar katalogda değil, ayrı tabloda
         # durur. Kitaplıkta ve asistan yanıtlarında göründükleri için detayları
         # da açılabilmeli; katalogdan gelen alanlar (fiyat, topluluk) boştur.
-        custom = repository.custom_book(session["user"]["id"], book_id, session["access_token"])
+        custom = find_custom_book(book_id, session["user"]["id"], session["access_token"])
         if custom:
             return _custom_book_details(custom)
         raise HTTPException(status_code=404, detail="Kitap bulunamadı.")

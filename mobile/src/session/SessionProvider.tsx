@@ -1,6 +1,6 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react'
 import { useQueryClient } from '@tanstack/react-query'
-import { api, authenticate, onSessionExpired } from '../api/client'
+import { api, authenticate, keepsSession, onSessionExpired } from '../api/client'
 import { clearTokens, readTokens } from '../api/session'
 
 type Status = 'loading' | 'signed-out' | 'signed-in'
@@ -34,8 +34,8 @@ export function SessionProvider({ children }: { children: React.ReactNode }) {
       try {
         await api('/auth/me')
         if (!cancelled) setStatus('signed-in')
-      } catch {
-        if (!cancelled) setStatus('signed-out')
+      } catch (error) {
+        if (!cancelled) setStatus(keepsSession(error) ? 'signed-in' : 'signed-out')
       }
     }
     void restore()

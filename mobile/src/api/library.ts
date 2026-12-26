@@ -1,8 +1,22 @@
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { QueryClient, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { api } from './client'
 import type { Bootstrap, LibraryBook, Shelf } from './types'
 
-export const keys = { bootstrap: ['bootstrap'] as const }
+export const keys = {
+  bootstrap: ['bootstrap'] as const,
+  weekly: ['weekly-summary'] as const,
+  dashboard: ['reading-dashboard'] as const,
+  gamification: ['gamification'] as const,
+  quotes: ['quotes'] as const,
+}
+
+/** Kitaplık ya da okuma kaydı değişince ona bağlı bütün özetler yenilenir. */
+export function invalidateReading(client: QueryClient) {
+  return Promise.all(
+    [keys.bootstrap, keys.weekly, keys.dashboard, keys.gamification]
+      .map((queryKey) => client.invalidateQueries({ queryKey })),
+  )
+}
 
 /** Uygulama kabuğunu boyayan tek istek: kullanıcı ve kitaplığın tamamı. */
 export function useBootstrap() {
@@ -47,7 +61,7 @@ export function useSaveEntry() {
   return useMutation({
     mutationFn: (change: EntryChange) =>
       api<unknown>('/me/library', { method: 'PUT', body: JSON.stringify(change) }),
-    onSuccess: () => client.invalidateQueries({ queryKey: keys.bootstrap }),
+    onSuccess: () => invalidateReading(client),
   })
 }
 
@@ -56,6 +70,6 @@ export function useRemoveEntry() {
   return useMutation({
     mutationFn: (bookId: string) =>
       api<void>(`/me/library/${encodeURIComponent(bookId)}`, { method: 'DELETE' }),
-    onSuccess: () => client.invalidateQueries({ queryKey: keys.bootstrap }),
+    onSuccess: () => invalidateReading(client),
   })
 }

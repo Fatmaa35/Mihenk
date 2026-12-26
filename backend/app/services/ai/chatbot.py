@@ -3,8 +3,15 @@ import re
 from app.schemas import ChatResponse
 from app.services.ai import quote_lookup
 from app.services.ai.assistant_actions import pending_action
+from app.services.ai.assistant_prompt import names_book
 from app.services.ai.gemini import (
     GeminiExplainer, GeminiUnavailable, GeminiYanitUretilemedi,
+)
+
+
+LIBRARY_SHELVES = (
+    ("reading_books", "Okuyorsun"), ("to_read_books", "Okuyacaksın"),
+    ("read_books", "Okudun"), ("abandoned_books", "Bıraktın"),
 )
 
 
@@ -97,12 +104,15 @@ class BookChatbot:
                 suggestions=["Onayla", "Vazgeç"],
             )
 
-        if self._contains(normalized, *self.LIBRARY_SIGNALS):
+        # Belirli bir kitabı soran kişiye raf listesi değil, kitabın yanıtı gerekir.
+        if self._contains(normalized, *self.LIBRARY_SIGNALS) and not self._names_library_book(message, profile):
             reading = profile["reading_books"]
             favorites = profile["favorite_books"]
             if "favori" in normalized:
                 books = favorites[:3]
                 answer = self._book_list_answer("Favorilerindeki kitaplar", books)
+            elif "okuyorum" not in normalized:
+                books, answer = self._library_overview(profile)
             else:
                 books = reading[:3]
                 answer = self._book_list_answer("Şu an okuduğun kitaplar", books)
@@ -262,6 +272,26 @@ class BookChatbot:
     @staticmethod
     def _contains(text: str, *signals: str) -> bool:
         return any(signal in text for signal in signals)
+
+    @staticmethod
+    def _names_library_book(message: str, profile: dict) -> bool:
+        return any(names_book(message, book.get("title"))
+                   for key, _ in LIBRARY_SHELVES for book in profile.get(key) or [])
+
+    @staticmethod
+    def _library_overview(profile: dict) -> tuple[list[dict], str]:
+        """Bütün rafların kısa dökümü; kişinin kendi eklediği kitaplar da raflarındadır."""
+        shelves = [(label, profile.get(key) or []) for key, label in LIBRARY_SHELVES]
+        total = sum(len(books) for _, books in shelves)
+        if not total:
+            return [], "Kitaplığında henüz kitap yok. Keşfet'ten bir kitap seçebilir ya da kendin ekleyebilirsin."
+        lines = []
+        for label, books in shelves:
+            if books:
+                extra = f" ve {len(books) - 3} kitap daha" if len(books) > 3 else ""
+                lines.append(f"{label}: " + ", ".join(book["title"] for book in books[:3]) + extra + ".")
+        first = next(books for _, books in shelves if books)
+        return first[:3], f"Kitaplığında {total} kitap var. " + " ".join(lines)
 
     @staticmethod
     def _book_list_answer(label: str, books: list[dict]) -> str:

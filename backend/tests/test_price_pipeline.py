@@ -82,7 +82,7 @@ def test_log_write_outage_does_not_stop_price_refresh(hat, monkeypatch) -> None:
     kaydedilen = []
     monkeypatch.setattr(hat, "save_retail_offer", _kesintili(kaydedilen.append, 1))
     monkeypatch.setattr(hat, "log_pipeline_event", _kesintili(None, 99))
-    sonuc = price_pipeline.run_price_refresh(hat)
+    sonuc = price_pipeline.run_price_refresh(hat, retailer_ids=["kitapsec"])
     assert sonuc["status"] == "partial"
     assert sonuc["failure_count"] == 1
     assert kaydedilen == [{"product_url": "https://b.test"}]

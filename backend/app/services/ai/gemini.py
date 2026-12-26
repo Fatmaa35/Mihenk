@@ -197,7 +197,7 @@ class GeminiExplainer:
             for item in history[-ASSISTANT_PROFILE.max_history_messages:]
         )
         contents = (
-            build_assistant_context(profile, active_view_context)
+            build_assistant_context(profile, active_view_context, question)
             + (f"\nSON KONUŞMA:\n{transcript}" if transcript else "")
             + f"\nKULLANICI SORUSU:\n{question}"
         )

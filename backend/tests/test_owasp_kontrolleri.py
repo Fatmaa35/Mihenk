@@ -20,6 +20,7 @@ client = TestClient(app, raise_server_exceptions=False)
 
 
 def _son_olaylar(tur: str) -> list[dict]:
+    """Verilen türdeki olaylar; en yenisi başta."""
     return [olay for olay in recent_events.snapshot() if olay.get("event_type") == tur]
 
 
@@ -37,7 +38,7 @@ def test_failed_login_is_recorded_without_the_address() -> None:
     client.post("/auth/login", json={"email": adres, "password": "YanlisParola123!"})
     olaylar = _son_olaylar("auth_failed")
     assert olaylar, "başarısız giriş kaydı yok"
-    kayit = olaylar[-1]
+    kayit = olaylar[0]  # en yeni kayıt başta
     assert kayit["decision"] == "reddedildi"
     assert kayit["identity"] == security_events.kimlik_damgasi(adres)
     assert adres not in str(kayit)
@@ -98,7 +99,7 @@ def test_unexpected_error_returns_a_generic_message_with_a_request_id() -> None:
     assert govde["request_id"]
     assert "gizli ayrıntı" not in str(govde)
     assert "SELECT" not in str(govde)
-    assert _son_olaylar("unhandled_error")[-1]["reason"] == "RuntimeError"
+    assert _son_olaylar("unhandled_error")[0]["reason"] == "RuntimeError"
 
 
 # Günlükleme asıl işlemi bozmamalı

@@ -3,7 +3,11 @@ from fastapi import APIRouter
 from app.services.ai import quote_lookup
 from app.runtime import *  # noqa: F403 - explicit shared runtime boundary
 
+from app.services.recommendations.search_pipeline import TTLResultCache
+
 router = APIRouter()
+# Aramanın açıklaması kişiye aittir: ortak nesnede tutulsaydı bir başkası görürdü.
+search_explanations = TTLResultCache(ttl_seconds=900)
 
 
 @router.post("/recommendations/character", response_model=CharacterRecommendationResponse)
@@ -40,6 +44,9 @@ async def my_recommendations(payload: CharacterSearchRequest, request: Request, 
         payload.character_description, profile, 50,
         access_token=session["access_token"],
     )
+    # Beklemeden önce alınır; araya giren başka bir arama bu nesneyi değiştirir.
+    explanation = services.recommender.last_query_explanation
+    search_explanations.put(user["id"], explanation)
     variant = experiment_variant(user["id"])
     fallback_used = variant == "catalog_control"
     if variant == "catalog_control":
@@ -67,14 +74,14 @@ async def my_recommendations(payload: CharacterSearchRequest, request: Request, 
         }, session["access_token"])
     repository.log_recommendation_event(user["id"], payload.character_description, len(result.recommended_books),
                                         fallback_used, round((perf_counter() - started) * 1000), session["access_token"])
-    response.headers["X-Search-Explanation"] = json.dumps(services.recommender.last_query_explanation, ensure_ascii=True, separators=(",", ":"))[:4000]
+    response.headers["X-Search-Explanation"] = json.dumps(explanation, ensure_ascii=True, separators=(",", ":"))[:4000]
     return {**result.model_dump(), "recommendation_id": recommendation_id, "experiment_variant": variant}
 
 
 @router.get("/me/recommendations/explanation")
 def my_recommendation_explanation(request: Request, response: Response) -> dict:
-    current_session(request, response)
-    return services.recommender.last_query_explanation
+    session = current_session(request, response)
+    return search_explanations.get(session["user"]["id"]) or {}
 
 
 @router.post("/me/chat", response_model=ChatResponse)
@@ -191,9 +198,11 @@ def execute_chat_action(payload: ChatActionExecute, request: Request, response: 
     existing_result = repository.action_execution(user_id, payload.idempotency_key, token)
     if existing_result is not None:
         return {**existing_result, "replayed": True}
-    book = find_book(action.book_id)
+    book = find_book(action.book_id) or find_custom_book(action.book_id, user_id, token)
     if not book:
-        raise HTTPException(status_code=404, detail="Bu işlem yapılamıyor: kitap katalogda bulunamadı.")
+        raise HTTPException(status_code=404, detail="Bu işlem yapılamıyor: kitap bulunamadı.")
+    if action.action_type == "set_price_alert" and book.get("is_custom"):
+        raise HTTPException(status_code=422, detail="Fiyat alarmı yalnızca katalogdaki kitaplar için kurulabiliyor.")
     profile = repository.user_profile(user_id, token)
     # Bıraktığı kitap da taranır: yoksa eylem kitabı sessizce başka rafa taşır.
     # Favoriler en sona kalır; oradaki kayıt gerçek rafı söylemez.
@@ -216,7 +225,8 @@ def execute_chat_action(payload: ChatActionExecute, request: Request, response: 
                 raise HTTPException(status_code=422, detail=f"Bu işlem yapılamıyor: kitap {total_pages} sayfa, istenen ilerleme {current_page}.")
             if shelf == "read" and total_pages:
                 current_page = total_pages
-            result = repository.upsert_library_entry(user_id, action.book_id, shelf, favorite, current_page, total_pages, None, token)
+            result = save_library_entry(user_id, token, book_id=action.book_id, shelf=shelf, is_favorite=favorite,
+                                        current_page=current_page, total_pages=total_pages)
         result = {**result, "idempotency_key": payload.idempotency_key, "undo_available": True}
         repository.save_action_execution(user_id, payload.idempotency_key, action.action_type, result, token,
                                          action_payload=action_payload, inverse_action=inverse,
@@ -260,8 +270,10 @@ def undo_chat_action(idempotency_key: str, request: Request, response: Response)
         else:
             repository.delete_price_alert(user_id, book_id, token)
     elif previous:
-        repository.upsert_library_entry(user_id, book_id, previous["shelf"], previous.get("is_favorite", False),
-                                        previous.get("current_page", 0), previous.get("total_pages"), previous.get("abandonment_reason"), token)
+        save_library_entry(user_id, token, book_id=book_id, shelf=previous["shelf"],
+                           is_favorite=previous.get("is_favorite", False),
+                           current_page=previous.get("current_page", 0), total_pages=previous.get("total_pages"),
+                           abandonment_reason=previous.get("abandonment_reason"))
     else:
         repository.remove_library_entry(user_id, book_id, token)
     repository.mark_action_undone(user_id, idempotency_key, token)
@@ -309,12 +321,12 @@ def update_my_reading_plan(payload: ReadingPlanUpsert, request: Request, respons
 
 @router.get("/me/reading-plans/calendar")
 def my_reading_plan_calendar(request: Request, response: Response,
-                             start: str = Query(pattern=r"^\d{4}-\d{2}-\d{2}$"),
-                             end: str = Query(pattern=r"^\d{4}-\d{2}-\d{2}$")) -> list[dict]:
+                             start: date = Query(),
+                             end: date = Query()) -> list[dict]:
     session = current_session(request, response)
-    if date.fromisoformat(end) < date.fromisoformat(start):
+    if end < start:
         raise HTTPException(status_code=400, detail="Bitiş tarihi başlangıçtan önce olamaz.")
-    return repository.reading_plan_calendar(session["user"]["id"], start, end, session["access_token"])
+    return repository.reading_plan_calendar(session["user"]["id"], start.isoformat(), end.isoformat(), session["access_token"])
 
 
 @router.patch("/me/reading-plans/{book_id}/status")

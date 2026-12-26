@@ -23,6 +23,14 @@ export class ApiError extends Error {
   }
 }
 
+/**
+ * Açılışta oturum denetimi başarısız olunca oturum korunsun mu? Bağlantı yoksa
+ * ya da sunucu uyanıyorsa, istek sınırı dolduysa evet; giriş ekranına yalnızca reddedilen oturum döner.
+ */
+export function keepsSession(error: unknown): boolean {
+  return error instanceof ApiError && (error.status === 0 || error.status === 429 || error.status >= 500)
+}
+
 /** Oturumun düştüğünü arayüze bildirir; dinleyen oturum sağlayıcısıdır. */
 type Listener = () => void
 const expiredListeners = new Set<Listener>()

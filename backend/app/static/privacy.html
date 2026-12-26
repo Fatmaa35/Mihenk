@@ -12,12 +12,14 @@ code{background:var(--surface);border:1px solid var(--line);border-radius:6px;pa
 <body><main class="legal-page">
   <a href="/">← Mihenk'e dön</a>
   <p class="eyebrow">GİZLİLİK VE KVKK</p><h1>Kişisel Verilerin İşlenmesine İlişkin Aydınlatma Metni</h1>
-  <p>Son güncelleme: 25 Ağustos 2026</p>
-  <h2>Veri sorumlusu ve iletişim</h2><p>Mihenk hizmetini işleten kuruluş, uygulama ortamında <code>LEGAL_ENTITY_NAME</code> ve <code>PRIVACY_CONTACT_EMAIL</code> değerleriyle ilan edilir. Üretime geçmeden önce bu alanlar gerçek tüzel kişi ve iletişim bilgileriyle doldurulmalıdır.</p>
+  <p>Son güncelleme: 25 Aralık 2026</p>
+  <h2>Veri sorumlusu ve iletişim</h2><p>Mihenk hizmetini {{LEGAL_ENTITY_NAME}} işletir. Kişisel verilerinle ilgili her konuda <a href="mailto:{{PRIVACY_CONTACT_EMAIL}}">{{PRIVACY_CONTACT_EMAIL}}</a> adresine yazabilirsin.</p>
   <h2>İşlenen veriler</h2><p>Hesap ve iletişim bilgileri; kitaplık, okuma ilerlemesi, alıntılar, tercihler, öneri geri bildirimleri, sohbet içerikleri, topluluk paylaşımları, bildirim tercihleri ve güvenlik/işlem kayıtları işlenir. Parolalar Mihenk tarafından düz metin olarak saklanmaz.</p>
   <h2>Amaç ve hukuki sebepler</h2><p>Veriler hesabı ve sözleşmeye konu hizmeti sunmak, kişiselleştirilmiş öneriler üretmek, güvenliği sağlamak, kötüye kullanımı önlemek ve açıkça izin verilen bildirimleri göndermek amacıyla işlenir. Zorunlu olmayan pazarlama iletişimi ayrı izin gerektirir.</p>
-  <h2>Aktarım ve hizmet sağlayıcılar</h2><p>Veriler barındırma ve kimlik doğrulama için Supabase'e; etkinleştirildiğinde yapay zekâ, e-posta veya push sağlayıcılarına yalnızca ilgili hizmet için gerekli ölçüde aktarılabilir. Güncel sağlayıcılar ve yurt dışı aktarım mekanizması üretim gizlilik bildiriminde isimleriyle açıklanmalıdır.</p>
+  <h2>Aktarım ve hizmet sağlayıcılar</h2><ul><li>Supabase: veritabanı ve kimlik doğrulama.</li><li>Render: uygulama sunucusu.</li><li>Google Gemini: kitap asistanı ve yapay zekâ destekli öneriler. Asistana yazdığın mesajlar, öneri isteklerin ve yanıt için gereken kitaplık ve okuma bilgilerin yanıt üretmek için Google'a iletilir.</li><li>E-posta ve bildirim sağlayıcıları: yalnızca bu özellikler açıksa, iletiyi ulaştırmak için gereken bilgi.</li></ul><p>Bu sağlayıcıların sunucuları yurt dışında bulunabilir.</p>
+  <h2>Yapay zekâ yanıtları</h2><p>Mobil uygulamada uygunsuz bulduğun bir asistan yanıtını “Bildir” ile iletebilirsin. Bildirdiğin yanıt ve sorun incelenmek üzere kaydedilir.</p>
+  <h2>Kamera</h2><p>Mobil uygulama kamerayı yalnızca kitap barkodu okutmak için, izninle kullanır.</p>
   <h2>Saklama süreleri</h2><ul><li>Hesap ve kitaplık verileri: hesap aktif olduğu sürece.</li><li>Okunmuş bildirimler: varsayılan 180 gün.</li><li>Sohbet mesajları ve denetim kayıtları: varsayılan 365 gün.</li><li>Uygulama olayları ve tamamlanmış teslimat kayıtları: varsayılan 90 gün.</li></ul>
-  <h2>Haklarınız</h2><p>Ayarlar › Gizlilik bölümündeki “Verilerimi indir” bağlantısıyla taşınabilir bir kopya alabilir, hesabınızı silebilir ve KVKK'nın 11. maddesindeki haklarınıza ilişkin taleplerinizi veri sorumlusuna iletebilirsiniz.</p>
+  <h2>Haklarınız</h2><p>Ayarlar › Gizlilik bölümündeki “Verilerimi indir” bağlantısıyla taşınabilir bir kopya alabilir, <a href="/hesap-silme">hesabınızı silebilir</a> ve KVKK'nın 11. maddesindeki haklarınıza ilişkin taleplerinizi veri sorumlusuna iletebilirsiniz.</p>
   <h2>Güvenlik</h2><p>Oturumlar HTTP-only çerezlerle, kullanıcı satırları Supabase Row Level Security politikalarıyla korunur. Hiçbir internet hizmeti mutlak güvenlik garantisi veremez; güvenlik olayları yürürlükteki mevzuata göre ele alınır.</p>
 </main></body></html>

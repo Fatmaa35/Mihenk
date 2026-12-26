@@ -75,7 +75,7 @@ class SupabasePricingMixin:
 
 
     def list_offer_urls(self, retailer_ids: list[str] | None = None) -> list[str]:
-        params: dict[str, Any] = {"select": "product_url", "limit": 1000}
+        params: dict[str, Any] = {"select": "product_url", "order": "checked_at.asc", "limit": 1000}
         if retailer_ids: params["retailer_id"] = in_filtresi(retailer_ids)
         return [row["product_url"] for row in self._request("GET", "/rest/v1/offers", admin=True, params=params).json()]
 

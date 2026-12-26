@@ -1,6 +1,6 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { api } from './client'
-import { keys } from './library'
+import { invalidateReading } from './library'
 import type { Shelf } from './types'
 
 export type RecommendedBook = {
@@ -47,7 +47,7 @@ export function useAddRecommendation() {
         method: 'PUT',
         body: JSON.stringify({ book_id: bookId, shelf, current_page: 0 }),
       }),
-    onSuccess: () => client.invalidateQueries({ queryKey: keys.bootstrap }),
+    onSuccess: () => invalidateReading(client),
   })
 }
 

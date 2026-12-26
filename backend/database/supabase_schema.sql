@@ -783,6 +783,7 @@ begin
             a.book_id,
             a.target_price_minor,
             a.last_notified_price_minor,
+            a.currency,
             b.title as book_title,
             min(o.price_minor) as current_price_minor
         from public.price_alerts a
@@ -793,7 +794,7 @@ begin
           and o.stock_status = 'in_stock'
           and o.currency = a.currency
         group by a.user_id, a.book_id, a.target_price_minor,
-                 a.last_notified_price_minor, b.title
+                 a.last_notified_price_minor, a.currency, b.title
         having min(o.price_minor) <= a.target_price_minor
            and (
                a.last_notified_price_minor is null
@@ -806,12 +807,12 @@ begin
             candidate.user_id,
             'price_drop',
             candidate.book_id,
-            'Fiyat hedefinize ulasti',
-            candidate.book_title || ' icin yeni bir fiyat bulundu.',
+            'Fiyat hedefinize ulaştı',
+            candidate.book_title || ' için yeni bir fiyat bulundu.',
             jsonb_build_object(
                 'price_minor', candidate.current_price_minor,
                 'target_price_minor', candidate.target_price_minor,
-                'currency', 'TRY'
+                'currency', candidate.currency
             )
         );
         update public.price_alerts

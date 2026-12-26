@@ -4,7 +4,7 @@ Son kontrol: 11 Ağustos 2026. Kurallar değişebileceği için kolektör her is
 
 | Mağaza | Entegrasyon | Açıklama politikası |
 |---|---|---|
-| BKM Kitap | Arama yolu ve hedef ürün URL'si için her çalışmada robots kontrolü; HTML'de sonuç yoksa engel aşılmaz | Arama/referans metadata; AI eğitimi yok; uzun açıklama saklanmaz |
+| BKM Kitap | İzinli klasik arama sayfası ve hedef ürün URL'si için her çalışmada robots kontrolü; engel aşılmaz | Arama/referans metadata; AI eğitimi yok; uzun açıklama saklanmaz |
 | Kitapseç | İzinli arama + hedef ürün URL'si; ISBN birebir doğrulanır | Fiyat/ISBN/baskı; uzun açıklama saklanmaz |
 | Kitapsepeti | İzinli arama + hedef ürün URL'si; ISBN veya başlık+yazar doğrulanır | Fiyat/ISBN/baskı; uzun açıklama saklanmaz |
 | D&R | Arama yolu robots tarafından kapalı; yalnızca önceden bilinen izinli ürün URL'leri yenilenir | Hesap, sepet ve arama yollarına girilmez; uzun açıklama saklanmaz |

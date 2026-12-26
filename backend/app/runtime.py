@@ -5,7 +5,7 @@ import secrets
 import httpx
 from pathlib import Path
 from time import perf_counter
-from uuid import uuid4
+from uuid import UUID, uuid4
 
 from fastapi import BackgroundTasks, FastAPI, HTTPException, Query, Request, Response
 from fastapi.middleware.cors import CORSMiddleware
@@ -74,7 +74,7 @@ from app.services.ai.llm_factory import create_explainer
 from app.services.ai.llm_profiles import ASSISTANT_PROFILE, MATCHER_PROFILE
 from app.services.recommendations.recommendation_evaluation import run_evaluation
 from app.services.common import schema_guard, security_events
-from app.services.common.security import SecurityMiddleware
+from app.services.common.security import ClientAddressMiddleware, SecurityMiddleware
 from app.services.common.observability import ObservabilityMiddleware, metrics, recent_events
 from app.services.pricing.live_lookup import MANUAL_FRESH_FOR, LiveLookupBusy, idle_snapshot, live_lookups
 from app.services.pricing.price_forecasting import price_intelligence
@@ -104,6 +104,8 @@ app.add_middleware(
     strict_origin=settings.app_environment == "production",
 )
 app.add_middleware(ObservabilityMiddleware)
+# En dışta: sınırlar ve günlükler aynı, doğrulanmış adresi görür.
+app.add_middleware(ClientAddressMiddleware, header=settings.client_ip_header)
 repository = create_repository(settings)
 app.state.application_event_sink = repository.application_event
 repository.seed_books(ROOT / "data" / "books.json")
@@ -154,6 +156,7 @@ services = CatalogServices()
 app.state.services = services
 STATIC_DIR = Path(__file__).parent / "static"
 PRIVACY_PAGE = STATIC_DIR / "privacy.html"
+ACCOUNT_DELETION_PAGE = STATIC_DIR / "account-deletion.html"
 app.mount("/static", StaticFiles(directory=STATIC_DIR), name="static")
 ACCESS_COOKIE = "book_access_token"
 REFRESH_COOKIE = "book_refresh_token"
@@ -246,6 +249,35 @@ def find_book(book_id: str) -> dict | None:
     if cached:
         return cached
     return repository.book(book_id)
+
+
+def find_custom_book(book_id: str, user_id: str, access_token: str | None) -> dict | None:
+    """Kişinin kendi eklediği kitabı bulur; başkasının kitabı görünmez."""
+    try:
+        UUID(book_id)
+    except ValueError:
+        return None  # Katalog kimliği; kişisel kitapların kimliği her zaman UUID'dir.
+    return repository.custom_book(user_id, book_id, access_token)
+
+
+def save_library_entry(user_id: str, access_token: str | None, *, book_id: str, shelf: str,
+                       is_favorite: bool | None = None, current_page: int = 0, total_pages: int | None = None,
+                       abandonment_reason: str | None = None) -> dict:
+    """Raf ve ilerlemeyi, kitap katalogda da olsa kişisel de olsa doğru tabloya yazar.
+
+    ``is_favorite`` verilmezse kişisel kitabın mevcut değeri korunur.
+    """
+    custom = None if find_book(book_id) else find_custom_book(book_id, user_id, access_token)
+    if not custom:
+        return repository.upsert_library_entry(
+            user_id, book_id, shelf, bool(is_favorite), current_page, total_pages, abandonment_reason, access_token,
+        )
+    return repository.save_custom_book(
+        user_id, title=custom["title"], author=custom["author"], genre=custom["genre"],
+        cover_url=custom.get("cover_url"), shelf=shelf,
+        is_favorite=custom["is_favorite"] if is_favorite is None else is_favorite,
+        current_page=current_page, total_pages=total_pages, custom_book_id=book_id, access_token=access_token,
+    )
 
 
 def save_isbn_lookup_to_catalog(book: dict, *, source_name: str, source_url: str | None,

@@ -195,7 +195,8 @@ def create_product_router(*, repository, services, settings,
     @router.get("/shared/reading-lists/{share_token}")
     def shared_reading_list(share_token: str) -> dict:
         try:
-            return repository.reading_list_detail(share_token=share_token)
+            shared = repository.reading_list_detail(share_token=share_token)
+            return {key: value for key, value in shared.items() if key != "owner_id"}
         except KeyError as error:
             raise HTTPException(status_code=404, detail=str(error)) from error
 

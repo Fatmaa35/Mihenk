@@ -1,5 +1,5 @@
 import {
-  BREAK_MS, FOCUS_MS, createTimer, elapsed, finish, focusedMinutes, formatClock,
+  BREAK_MS, FOCUS_MS, createTimer, elapsed, finish, focusedMinutes, formatClock, hasStarted,
   isRunning, nextPhase, pause, remaining, reset, start, tick,
 } from './timer'
 
@@ -81,5 +81,16 @@ describe('odak sayacı', () => {
     expect(formatClock(25 * MINUTE)).toBe('25:00')
     expect(formatClock(61_000)).toBe('01:01')
     expect(formatClock(-5)).toBe('00:00')
+  })
+})
+
+describe('seansın başlayıp başlamadığı', () => {
+  it('yalnızca hiç çalışmamış sayaç başlamamış sayılır', () => {
+    expect(hasStarted(createTimer())).toBe(false)
+    const running = start(createTimer(), T0)
+    expect(hasStarted(running)).toBe(true)
+    expect(hasStarted(pause(running, T0 + MINUTE))).toBe(true)
+    expect(hasStarted(nextPhase(running, T0 + FOCUS_MS))).toBe(true)
+    expect(hasStarted(reset(running))).toBe(false)
   })
 })

@@ -1,5 +1,5 @@
 /** Mobil oturumun taşınma biçimi: başlıklar, anahtar yenileme ve oturum düşmesi. */
-import { api, ApiError, authenticate, onSessionExpired } from './client'
+import { api, ApiError, authenticate, keepsSession, onSessionExpired } from './client'
 import { readTokens, writeTokens } from './session'
 import { __reset } from '../test/mocks/expo-secure-store'
 
@@ -98,5 +98,18 @@ describe('authenticate', () => {
   it('sunucu anahtar vermezse hata verir', async () => {
     mockFetch(() => respond(200, { id: '1' }))
     await expect(authenticate('/auth/login', {})).rejects.toThrow('Sunucu oturum anahtarı vermedi.')
+  })
+})
+
+describe('keepsSession', () => {
+  it('sunucuya ulaşılamaması ya da sunucu hatası oturumu kapatmaz', () => {
+    expect(keepsSession(new ApiError('bağlantı yok', 0))).toBe(true)
+    expect(keepsSession(new ApiError('sunucu hatası', 503))).toBe(true)
+    expect(keepsSession(new ApiError('çok fazla istek', 429))).toBe(true)
+  })
+
+  it('reddedilen oturum ve askıya alınan hesap giriş ekranına döner', () => {
+    expect(keepsSession(new ApiError('oturum bitti', 401))).toBe(false)
+    expect(keepsSession(new ApiError('askıda', 403))).toBe(false)
   })
 })

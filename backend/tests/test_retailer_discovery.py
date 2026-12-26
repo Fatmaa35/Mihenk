@@ -1,3 +1,5 @@
+import pytest
+
 from app.services.pricing.retailer_discovery import extract_product_links, same_book
 from app.services.pricing import retailer_discovery
 
@@ -16,7 +18,7 @@ def test_kitapsec_product_links_are_deduplicated_and_scoped() -> None:
 
 def test_kitapsepeti_only_reads_product_cards() -> None:
     html = """
-    <div class="product-item"><a href="/roman-123">Roman</a></div>
+    <div class="product-item"><a class="product-title" href="/roman-123">Roman</a><a class="brand-title" href="/yayinevi">Yayınevi</a></div>
     <nav><a href="/kampanya">Kampanya</a></nav>
     """
     assert extract_product_links(html, "https://www.kitapsepeti.com/arama?q=x", "kitapsepeti") == [
@@ -31,7 +33,7 @@ def test_title_and_author_must_both_support_retailer_match() -> None:
     assert not same_book(book, {"canonical_title": "Mavi Dosya", "author": "Arthur Conan Doyle"})
 
 
-def test_bkm_uses_dynamic_renderer_only_after_empty_static_result(monkeypatch) -> None:
+def test_dynamic_renderer_runs_only_after_empty_static_result(monkeypatch) -> None:
     class Response:
         text = "<html><body>static shell</body></html>"
 
@@ -39,9 +41,58 @@ def test_bkm_uses_dynamic_renderer_only_after_empty_static_result(monkeypatch) -
         def raise_for_status() -> None:
             return None
 
+    config = {**retailer_discovery.DISCOVERY["bkmkitap"], "browser_fallback": True}
+    monkeypatch.setitem(retailer_discovery.DISCOVERY, "bkmkitap", config)
     monkeypatch.setattr(retailer_discovery, "_allowed_search", lambda *_: None)
     monkeypatch.setattr(retailer_discovery, "polite_delay", lambda *_: None)
     monkeypatch.setattr(retailer_discovery, "safe_get", lambda *_, **__: Response())
-    dynamic = '<a href="https://bkmkitap.com/dinamik-kitap-123?waw_keyword=kitap">Kitap</a><a href="/kampanya">Kampanya</a>'
+    dynamic = '<div class="product-item"><a class="product-title" href="https://bkmkitap.com/kitap-123">Kitap</a></div>'
     links = retailer_discovery.search_product_links("bkmkitap", "kitap", renderer=lambda *_: dynamic)
-    assert links == ["https://www.bkmkitap.com/dinamik-kitap-123?waw_keyword=kitap"]
+    assert links == ["https://www.bkmkitap.com/kitap-123"]
+
+
+def test_kitapsec_search_uses_the_encoding_the_store_expects(monkeypatch) -> None:
+    """Site Windows-1254 kullanıyor; UTF-8 gönderilen Türkçe harfler hiç sonuç vermiyordu."""
+    asked = []
+
+    class Response:
+        text = ""
+
+        @staticmethod
+        def raise_for_status() -> None:
+            return None
+
+    monkeypatch.setattr(retailer_discovery, "_allowed_search", lambda *_: None)
+    monkeypatch.setattr(retailer_discovery, "polite_delay", lambda *_: None)
+    monkeypatch.setattr(retailer_discovery, "safe_get", lambda url, **_: asked.append(url) or Response())
+    retailer_discovery.search_product_links("kitapsec", "Kürk Işığı")
+    assert asked == ["https://www.kitapsec.com/Arama/index.php?a=K%FCrk+I%FE%FD%F0%FD"]
+
+
+@pytest.mark.parametrize("retailer_id", ["bkmkitap", "kitapsepeti"])
+def test_search_reads_the_classic_result_list(monkeypatch, retailer_id: str) -> None:
+    asked = []
+
+    class Response:
+        text = """<div class="product-item"><a class="product-title" href="/kurk-mantolu-madonna">Kitap</a>
+                  <a class="model-title" href="/sabahattin-ali">Yazar</a></div><a href="/cok-satanlar-12">Menü</a>"""
+
+        @staticmethod
+        def raise_for_status() -> None:
+            return None
+
+    monkeypatch.setattr(retailer_discovery, "_allowed_search", lambda *_: None)
+    monkeypatch.setattr(retailer_discovery, "polite_delay", lambda *_: None)
+    monkeypatch.setattr(retailer_discovery, "safe_get", lambda url, **_: asked.append(url) or Response())
+    links = retailer_discovery.search_product_links(retailer_id, "madonna")
+    assert asked == [f"https://www.{retailer_id}.com/arama?q=madonna&ai_search_result=0"]
+    assert links == [f"https://www.{retailer_id}.com/kurk-mantolu-madonna"]
+
+
+@pytest.mark.parametrize("title", [
+    "Prestuplenie i Nakazanie Suç ve Ceza Rusça", "Suç ve Ceza (İngilizce)", "Suç ve Ceza Özeti", "Suç ve Ceza Çizgi Roman",
+])
+def test_foreign_language_or_derivative_editions_are_not_the_same_book(title: str) -> None:
+    book = {"title": "Suç ve Ceza", "author": "Fyodor Dostoyevski"}
+    assert not same_book(book, {"canonical_title": title, "author": "Fyodor Mihayloviç Dostoyevski"})
+    assert same_book({**book, "title": title}, {"canonical_title": title, "author": "Fyodor Dostoyevski"})

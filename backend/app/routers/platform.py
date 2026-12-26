@@ -1,4 +1,7 @@
 """Feature-scoped HTTP routes extracted from the application composition root."""
+from html import escape
+from pathlib import Path
+
 from fastapi import APIRouter
 from fastapi.responses import HTMLResponse, RedirectResponse
 from app.runtime import *  # noqa: F403 - explicit shared runtime boundary
@@ -49,9 +52,24 @@ def service_worker() -> FileResponse:
                         headers={"Cache-Control": "no-cache", "Service-Worker-Allowed": "/"})
 
 
+def legal_page(path: Path) -> HTMLResponse:
+    """İşletmeci adını ve iletişim adresini ortam ayarlarından sayfaya yazar."""
+    page = path.read_text(encoding="utf-8")
+    for key, value in (("LEGAL_ENTITY_NAME", settings.legal_entity_name),
+                       ("PRIVACY_CONTACT_EMAIL", settings.privacy_contact_email)):
+        page = page.replace("{{" + key + "}}", escape(value))
+    return HTMLResponse(page)
+
+
 @router.get("/privacy", include_in_schema=False)
-def privacy_notice() -> FileResponse:
-    return FileResponse(PRIVACY_PAGE, media_type="text/html; charset=utf-8")
+def privacy_notice() -> HTMLResponse:
+    return legal_page(PRIVACY_PAGE)
+
+
+@router.get("/hesap-silme", include_in_schema=False)
+def account_deletion_notice() -> HTMLResponse:
+    """Play Store'un istediği, uygulama dışından açılabilen hesap silme sayfası."""
+    return legal_page(ACCOUNT_DELETION_PAGE)
 
 
 @router.get("/health")

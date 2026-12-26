@@ -63,6 +63,8 @@ class Settings:
         value.strip() for value in ALLOWED_ORIGINS.split(",") if value.strip()
     )
     rate_limit_enabled: bool = os.getenv("RATE_LIMIT_ENABLED", "true").lower() == "true"
+    # Vekilin kişinin adresini yazdığı başlık (Cloudflare: cf-connecting-ip).
+    client_ip_header: str = os.getenv("CLIENT_IP_HEADER", "").strip().lower()
     allow_registration: bool = os.getenv("ALLOW_REGISTRATION", "true").lower() == "true"
     redis_url: str = os.getenv("REDIS_URL", "").strip()
     redis_key_prefix: str = os.getenv("REDIS_KEY_PREFIX", "mihenk").strip() or "mihenk"

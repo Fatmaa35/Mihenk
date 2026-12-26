@@ -8,10 +8,29 @@ from app.services.reading.gamification import BADGE_RULES, level_for_xp
 from app.services.common import security_events
 from app.runtime import *  # noqa: F403 - explicit shared runtime boundary
 from app.supabase_repository import SupabaseRequestError
-from app.services.common.security import EmailSendGuard
+from app.services.common.security import EmailSendGuard, LoginGuard
 
 router = APIRouter()
 email_guard = EmailSendGuard(settings.redis_url, settings.redis_key_prefix)
+login_guard = LoginGuard(settings.redis_url, settings.redis_key_prefix)
+
+
+def rate_limits_on() -> bool:
+    return settings.rate_limit_enabled
+
+
+def guard_login(request: Request, email: str) -> None:
+    if not rate_limits_on():
+        return
+    try:
+        allowed, _, retry = login_guard.check(email)
+    except Exception as error:
+        raise HTTPException(status_code=503, detail="Giriş geçici olarak kullanılamıyor.") from error
+    if not allowed:
+        security_events.kaydet(request, olay="login_throttled", karar="reddedildi",
+                               sebep="hesap başına deneme sınırı", kimlik=email, sayac="login_throttled")
+        raise HTTPException(status_code=429, detail="Çok fazla deneme yapıldı. Biraz bekleyip yeniden dene ya da parolanı sıfırla.",
+                            headers={"Retry-After": str(retry)})
 
 
 def guard_auth_email(email: str) -> None:
@@ -79,6 +98,7 @@ def register(payload: RegisterRequest, request: Request, response: Response) -> 
 
 @router.post("/auth/login")
 def login(payload: LoginRequest, request: Request, response: Response) -> dict:
+    guard_login(request, payload.email)
     try:
         session = repository.open_login_session(payload.email, payload.password)
     except ValueError as error:

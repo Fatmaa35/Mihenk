@@ -124,6 +124,46 @@ class RedisSlidingWindowRateLimiter:
         return bool(int(result[0])), int(result[1]), max(1, int(result[2]) // 1000)
 
 
+class LoginGuard:
+    """Tek hesaba yapılan parola denemelerini, adres değişse de sınırlar.
+
+    IP sınırı tek başına yetmez: denemeler çok adrese dağıtılabilir. Eşik, şifresini
+    birkaç kez yanlış yazan kişiyi engellemeyecek kadar yüksektir.
+    """
+    POLICY = RatePolicy(20, 900)
+
+    def __init__(self, redis_url: str = "", key_prefix: str = "mihenk") -> None:
+        self.limiter = (RedisSlidingWindowRateLimiter(redis_url, key_prefix)
+                        if redis_url else SlidingWindowRateLimiter())
+
+    def check(self, email: str) -> tuple[bool, int, int]:
+        return self.limiter.check("login-account", email.strip().casefold(), self.POLICY)
+
+
+class ClientAddressMiddleware:
+    """Vekil arkasında isteğin sahibini, vekilin yazdığı tek başlıktan okur.
+
+    Uygulama doğrudan bağlanan vekili görür; ayar verilmezse bütün kişiler aynı
+    birkaç adresi, yani aynı istek sınırını paylaşır. X-Forwarded-For
+    kullanılmaz: onu istemci de yazabilir. Başlık ancak trafiğin tamamı onu
+    yazan vekilden geçiyorsa ayarlanmalıdır.
+    """
+    def __init__(self, app, header: str = "") -> None:
+        self.app = app
+        self.header = header.strip().lower().encode("latin-1")
+
+    async def __call__(self, scope, receive, send):
+        if self.header and scope["type"] in {"http", "websocket"}:
+            values = [value for name, value in scope["headers"] if name == self.header]
+            try:
+                address = str(ipaddress.ip_address(values[0].decode("latin-1").strip())) if len(values) == 1 else ""
+            except ValueError:
+                address = ""
+            if address:
+                scope = {**scope, "client": (address, 0)}
+        await self.app(scope, receive, send)
+
+
 class EmailSendGuard:
     """Shared quotas stop IP rotation from generating unlimited auth email."""
     def __init__(self, redis_url="", key_prefix="mihenk"):
@@ -140,9 +180,10 @@ class EmailSendGuard:
 
 def route_bucket(request: Request) -> str:
     path = request.url.path
-    if path.startswith("/auth/"):
+    # Oturum denetimi ve çıkış parola denemesi değildir; giriş hakkını tüketmezler.
+    if path.startswith("/auth/") and path not in {"/auth/me", "/auth/logout"}:
         return "auth"
-    if path in {"/me/recommendations", "/me/chat", "/me/chat/stream"}:
+    if path in {"/recommendations/character", "/me/recommendations", "/me/chat", "/me/chat/stream"}:
         return "llm"
     if request.method not in {"GET", "HEAD", "OPTIONS"}:
         return "write"
