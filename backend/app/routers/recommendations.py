@@ -198,9 +198,11 @@ def execute_chat_action(payload: ChatActionExecute, request: Request, response: 
     existing_result = repository.action_execution(user_id, payload.idempotency_key, token)
     if existing_result is not None:
         return {**existing_result, "replayed": True}
-    book = find_book(action.book_id)
+    book = find_book(action.book_id) or find_custom_book(action.book_id, user_id, token)
     if not book:
-        raise HTTPException(status_code=404, detail="Bu işlem yapılamıyor: kitap katalogda bulunamadı.")
+        raise HTTPException(status_code=404, detail="Bu işlem yapılamıyor: kitap bulunamadı.")
+    if action.action_type == "set_price_alert" and book.get("is_custom"):
+        raise HTTPException(status_code=422, detail="Fiyat alarmı yalnızca katalogdaki kitaplar için kurulabiliyor.")
     profile = repository.user_profile(user_id, token)
     # Bıraktığı kitap da taranır: yoksa eylem kitabı sessizce başka rafa taşır.
     # Favoriler en sona kalır; oradaki kayıt gerçek rafı söylemez.
@@ -223,7 +225,8 @@ def execute_chat_action(payload: ChatActionExecute, request: Request, response: 
                 raise HTTPException(status_code=422, detail=f"Bu işlem yapılamıyor: kitap {total_pages} sayfa, istenen ilerleme {current_page}.")
             if shelf == "read" and total_pages:
                 current_page = total_pages
-            result = repository.upsert_library_entry(user_id, action.book_id, shelf, favorite, current_page, total_pages, None, token)
+            result = save_library_entry(user_id, token, book_id=action.book_id, shelf=shelf, is_favorite=favorite,
+                                        current_page=current_page, total_pages=total_pages)
         result = {**result, "idempotency_key": payload.idempotency_key, "undo_available": True}
         repository.save_action_execution(user_id, payload.idempotency_key, action.action_type, result, token,
                                          action_payload=action_payload, inverse_action=inverse,
@@ -267,8 +270,10 @@ def undo_chat_action(idempotency_key: str, request: Request, response: Response)
         else:
             repository.delete_price_alert(user_id, book_id, token)
     elif previous:
-        repository.upsert_library_entry(user_id, book_id, previous["shelf"], previous.get("is_favorite", False),
-                                        previous.get("current_page", 0), previous.get("total_pages"), previous.get("abandonment_reason"), token)
+        save_library_entry(user_id, token, book_id=book_id, shelf=previous["shelf"],
+                           is_favorite=previous.get("is_favorite", False),
+                           current_page=previous.get("current_page", 0), total_pages=previous.get("total_pages"),
+                           abandonment_reason=previous.get("abandonment_reason"))
     else:
         repository.remove_library_entry(user_id, book_id, token)
     repository.mark_action_undone(user_id, idempotency_key, token)

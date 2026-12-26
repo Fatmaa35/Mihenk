@@ -225,7 +225,7 @@ class LivePriceLookups:
 
     def _run(self, repository, book: dict, lookup: dict) -> None:
         with self._slots:
-            known = self._known(repository, book["id"])
+            known = {} if book.get("is_custom") else self._known(repository, book["id"])
             self._patch(lookup, None, {"status": "running"})
             workers = [self._spawn(lambda retailer_id=retailer_id: self._step(repository, book, lookup, retailer_id,
                                                                               known.get(retailer_id)))
@@ -255,7 +255,9 @@ class LivePriceLookups:
 
     def _save(self, repository, book: dict, retailer_id: str, offer: dict) -> dict:
         try:
-            repository.save_retail_offer(offer)
+            # Kişisel kitap ortak katalogda yoktur; fiyatı yalnızca bu aramanın sonucunda durur.
+            if not book.get("is_custom"):
+                repository.save_retail_offer(offer)
         except Exception as error:  # noqa: BLE001 - kayıt başarısızsa fiyat yine gösterilir
             self._report(repository, book, retailer_id, error)
         return {"price_minor": offer["price_minor"], "currency": offer.get("currency", "TRY"),

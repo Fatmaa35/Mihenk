@@ -131,7 +131,7 @@ class OllamaExplainer(GeminiExplainer):
         recent_history = history[-ASSISTANT_PROFILE.max_history_messages:]
         messages = [
             {"role": "system", "content": ASSISTANT_SYSTEM_PROMPT},
-            {"role": "system", "content": build_assistant_context(profile, active_view_context)},
+            {"role": "system", "content": build_assistant_context(profile, active_view_context, question)},
             *[
                 {"role": item["role"], "content": item["content"]}
                 for item in recent_history

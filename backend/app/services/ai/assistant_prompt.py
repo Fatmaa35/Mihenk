@@ -120,12 +120,19 @@ def _entry(book: dict, shelf: str) -> dict:
     return item
 
 
-def collect_library(profile: dict) -> dict:
+def names_book(question: str, title: str | None) -> bool:
+    """Soruda kitabın adı geçiyor mu? Çok kısa adlar rastgele eşleşir, sayılmaz."""
+    name = (title or "").strip().casefold()
+    return len(name) > 3 and name in question.casefold()
+
+
+def collect_library(profile: dict, question: str = "") -> dict:
     """Kişinin kitaplığını asistanın okuyabileceği tek listeye indirger.
 
     Kendi eklediği kitaplar da dâhil her raf buraya girer: asistan "okuyacağım"
     rafındaki ya da katalogda olmayan bir kitabı sorulduğunda "bilmiyorum"
     dememeli. Aynı kitap iki rafta görünüyorsa (favori + okuyor) bir kez yazılır.
+    Soruda adı geçen kitaplar başa alınır ki kalabalık kitaplıkta sınıra takılmasın.
     """
     books: dict[tuple[str, str], dict] = {}
     for key, shelf in SHELVES:
@@ -139,9 +146,10 @@ def collect_library(profile: dict) -> dict:
                 books[identity] = _entry(book, shelf)
             elif shelf == "favori":
                 existing["favorite"] = True
-    return {"count": len(books), "books": list(books.values())[:MAX_CONTEXT_BOOKS]}
+    ordered = sorted(books.values(), key=lambda item: not names_book(question, item["title"]))
+    return {"count": len(books), "books": ordered[:MAX_CONTEXT_BOOKS]}
 
 
-def build_assistant_context(profile: dict, active_view_context: dict | None) -> str:
-    context = {"library": collect_library(profile), "active_view_context": active_view_context}
+def build_assistant_context(profile: dict, active_view_context: dict | None, question: str = "") -> str:
+    context = {"library": collect_library(profile, question), "active_view_context": active_view_context}
     return "GÜVENİLİR UYGULAMA BAĞLAMI:\n" + json.dumps(context, ensure_ascii=False)

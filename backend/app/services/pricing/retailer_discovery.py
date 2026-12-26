@@ -119,6 +119,10 @@ OTHER_EDITION_WORDS = frozenset({
 })
 
 
+# Kişinin yazarını boş bıraktığı kitaba verilen ad; gerçek bir yazarla karşılaştırılmaz.
+UNKNOWN_AUTHOR = {"bilinmeyen", "yazar"}
+
+
 def same_book(book: dict, offer: dict) -> bool:
     expected_title, actual_title = _normalized(book["title"]), _normalized(offer["canonical_title"])
     if OTHER_EDITION_WORDS & (set(actual_title.split()) - set(expected_title.split())):
@@ -127,7 +131,7 @@ def same_book(book: dict, offer: dict) -> bool:
     if not title_match:
         return False
     expected_author, actual_author = set(_normalized(book["author"]).split()), set(_normalized(offer.get("author")).split())
-    if not actual_author:
+    if not actual_author or expected_author == UNKNOWN_AUTHOR:
         return SequenceMatcher(None, expected_title, actual_title).ratio() >= 0.92
     return bool(expected_author & actual_author) and len(expected_author & actual_author) / max(1, len(expected_author)) >= 0.5
 

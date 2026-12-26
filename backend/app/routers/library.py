@@ -11,10 +11,10 @@ def update_library(user_id: str, payload: LibraryEntryUpsert, request: Request, 
     if session["user"]["id"] != user_id:
         raise HTTPException(status_code=403, detail="Başka bir kullanıcının kitaplığı değiştirilemez.")
     try:
-        return repository.upsert_library_entry(
-            user_id,
-            **payload.model_dump(),
-            access_token=session["access_token"],
+        return save_library_entry(
+            user_id, session["access_token"],
+            **{**payload.model_dump(),
+               "is_favorite": payload.is_favorite if "is_favorite" in payload.model_fields_set else None},
         )
     except KeyError as error:
         raise HTTPException(status_code=404, detail=error.args[0]) from error
@@ -25,10 +25,10 @@ def update_library(user_id: str, payload: LibraryEntryUpsert, request: Request, 
 def update_my_library(payload: LibraryEntryUpsert, request: Request, response: Response) -> dict:
     session = current_session(request, response)
     try:
-        return repository.upsert_library_entry(
-            session["user"]["id"],
-            **payload.model_dump(),
-            access_token=session["access_token"],
+        return save_library_entry(
+            session["user"]["id"], session["access_token"],
+            **{**payload.model_dump(),
+               "is_favorite": payload.is_favorite if "is_favorite" in payload.model_fields_set else None},
         )
     except KeyError as error:
         raise HTTPException(status_code=404, detail=error.args[0]) from error
@@ -39,7 +39,11 @@ def update_my_library(payload: LibraryEntryUpsert, request: Request, response: R
 @router.delete("/me/library/{book_id}", status_code=204)
 def remove_from_my_library(book_id: str, request: Request, response: Response) -> Response:
     session = current_session(request, response)
-    repository.remove_library_entry(session["user"]["id"], book_id, access_token=session["access_token"])
+    user_id, token = session["user"]["id"], session["access_token"]
+    if not find_book(book_id) and find_custom_book(book_id, user_id, token):
+        repository.delete_custom_book(user_id, book_id, access_token=token)
+    else:
+        repository.remove_library_entry(user_id, book_id, access_token=token)
     response.status_code = 204
     return response
 
